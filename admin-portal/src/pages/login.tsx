@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,6 +23,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login } = useAuth();
   const { locale, setLocale, t } = useLocale();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -38,7 +39,8 @@ export function LoginPage() {
     setServerError(null);
     try {
       await login({ phone: values.phone.trim(), password: values.password });
-      navigate("/website/projects", { replace: true });
+      const returnTo = searchParams.get("returnTo");
+      navigate(returnTo?.startsWith("/") ? returnTo : "/website/projects", { replace: true });
     } catch (error) {
       setServerError(errorMessage(error));
     } finally {

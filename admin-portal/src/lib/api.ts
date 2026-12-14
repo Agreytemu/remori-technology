@@ -1,4 +1,4 @@
-import { getSnapshot, notifyUnauthorized } from "./session";
+import { getSnapshot, notifyUnauthorized, setSession, type AdminSession } from "./session";
 
 const rawBaseUrl = import.meta.env.VITE_API_URL as string | undefined;
 export const API_BASE_URL = (rawBaseUrl ?? "").trim().replace(/\/+$/, "");
@@ -40,6 +40,45 @@ function buildUrl(path: string): string {
   return `${API_BASE_URL}/api/v1${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+let refreshInFlight: Promise<AdminSession | null> | null = null;
+
+async function refreshSession(): Promise<AdminSession | null> {
+  const session = getSnapshot();
+  if (!session?.refreshToken) return null;
+
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(buildUrl("/auth/refresh"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { data?: { accessToken: string; refreshToken: string; expiresAt?: string; deviceId?: string } }
+        | null;
+      if (!response.ok || !payload?.data?.accessToken || !payload.data.refreshToken) return null;
+
+      const refreshed: AdminSession = {
+        accessToken: payload.data.accessToken,
+        refreshToken: payload.data.refreshToken,
+        expiresAt: payload.data.expiresAt,
+        deviceId: payload.data.deviceId ?? session.deviceId,
+        user: session.user,
+      };
+      setSession(refreshed);
+      return refreshed;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!isApiConfigured) {
     throw new ApiError("API_NOT_CONFIGURED", "Weka VITE_API_URL kabla ya kutumia portal.", 0);
@@ -49,7 +88,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const session = anonymous ? null : getSnapshot();
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 
-  const response = await fetch(buildUrl(path), {
+  let response = await fetch(buildUrl(path), {
     ...rest,
     headers: {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
@@ -58,6 +97,23 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     },
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
+
+  if (response.status === 401 && !anonymous) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      response = await fetch(buildUrl(path), {
+        ...rest,
+        headers: {
+          ...(isForm ? {} : { "Content-Type": "application/json" }),
+          Authorization: `Bearer ${refreshed.accessToken}`,
+          ...headers,
+        },
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      });
+    } else {
+      notifyUnauthorized();
+    }
+  }
 
   if (response.status === 204) return undefined as T;
 

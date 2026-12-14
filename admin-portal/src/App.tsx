@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { isApiConfigured } from "@/lib/api";
@@ -30,13 +30,24 @@ function RouteFallback() {
 
 function Protected({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
-  if (!isApiConfigured || !isAuthenticated) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (!isApiConfigured || !isAuthenticated) {
+    const returnTo = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={`/login?returnTo=${encodeURIComponent(returnTo)}`} replace />;
+  }
   return <AdminShell>{children}</AdminShell>;
 }
 
 export default function App() {
   const navigate = useNavigate();
-  useEffect(() => onUnauthorized(() => navigate("/login", { replace: true })), [navigate]);
+  useEffect(
+    () =>
+      onUnauthorized(() => {
+        const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
+      }),
+    [navigate]
+  );
 
   return (
     <Suspense fallback={<RouteFallback />}>
