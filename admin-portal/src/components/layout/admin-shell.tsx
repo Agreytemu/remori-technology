@@ -3,14 +3,11 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   BadgeCheck,
-  CalendarDays,
   ChevronsUpDown,
   CircleHelp,
-  CreditCard,
   FileText,
   FolderKanban,
   Globe2,
-  LayoutDashboard,
   LogOut,
   Moon,
   Search,
@@ -20,7 +17,6 @@ import {
   Users,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -57,13 +53,12 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/features/auth/use-auth";
-import { isApiConfigured } from "@/lib/api";
 import { useLocale, type Copy, type Locale } from "@/lib/locale-context";
 
 type NavItem = {
   label: string;
   to: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof BadgeCheck;
 };
 
 type NavSection = {
@@ -83,8 +78,6 @@ const navigation: NavSection[] = [
   {
     group: "operations",
     items: [
-      { label: "finance", to: "/finance", icon: CreditCard },
-      { label: "community", to: "/community", icon: CalendarDays },
       { label: "support", to: "/support", icon: CircleHelp },
       { label: "platform", to: "/platform", icon: Settings },
     ],
@@ -116,8 +109,6 @@ const routeLabels: Record<string, string> = {
   reviews: "review",
   members: "people",
   groups: "groups",
-  finance: "finance",
-  community: "community",
   support: "support",
   platform: "platform",
   website: "website",
@@ -131,8 +122,6 @@ const itemLabels: Record<string, keyof Copy> = {
   review: "review",
   people: "people",
   groups: "groups",
-  finance: "finance",
-  community: "community",
   support: "support",
   platform: "platform",
   projects: "projects",
@@ -175,7 +164,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     to: `/${segments.slice(0, index + 1).join("/")}`,
     label: translate(routeLabels[segment] ?? segment, t),
   }));
-  const initials = (session?.user.fullName ?? (locale === "sw" ? "Tangazia" : "Preview"))
+  const initials = (session?.user.fullName ?? "Staff")
     .split(" ")
     .map((part) => part[0])
     .join("")
@@ -258,10 +247,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-semibold">
-                        {session?.user.fullName ?? (isApiConfigured ? "Staff" : "Preview")}
+                        {session?.user.fullName ?? "Staff"}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
-                        {session?.user.roles.length ? session.user.roles.join(", ") : t.notConnected}
+                        {session?.user.roles.length ? session.user.roles.join(", ") : "Staff"}
                       </span>
                     </div>
                     <ChevronsUpDown className="ml-auto size-4 shrink-0" />
@@ -270,10 +259,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <DropdownMenuContent side="right" align="end" className="w-56">
                   <DropdownMenuLabel className="grid">
                     <span className="truncate">
-                      {session?.user.fullName ?? (isApiConfigured ? "Staff" : "Preview")}
+                      {session?.user.fullName ?? "Staff"}
                     </span>
                     <span className="truncate text-xs font-normal text-muted-foreground">
-                      {session?.user.roles.length ? session.user.roles.join(", ") : t.notConnected}
+                      {session?.user.roles.length ? session.user.roles.join(", ") : "Staff"}
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
@@ -320,9 +309,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
           ) : null}
 
           <div className="ml-auto flex items-center gap-1">
-            {!isApiConfigured ? (
-              <Badge variant="outline" className="hidden sm:inline-flex">Preview</Badge>
-            ) : null}
             <Button variant="ghost" size="icon" aria-label={t.search} onClick={() => setCommandOpen(true)}>
               <Search className="size-4" />
             </Button>

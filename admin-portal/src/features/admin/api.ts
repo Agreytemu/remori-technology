@@ -73,6 +73,28 @@ export type AuditEvent = {
   createdAt: string;
 };
 
+export type HealthDetails = {
+  database: string;
+  smsMode: string;
+  carrierIntegration: string;
+  evidenceStorage: string;
+  migrationsApplied: boolean;
+  checkedAt: string;
+};
+
+export type Provider = {
+  id: string;
+  name: string;
+  aliases: string[];
+  officialWebsite: string | null;
+  products: ("airtime" | "bundle")[];
+  capabilities: {
+    voucherValidation: boolean;
+    redemption: boolean;
+    balance: boolean;
+  };
+};
+
 export function getDashboardSummary() {
   return apiRequest<DashboardSummary>("/admin/dashboard/summary");
 }
@@ -118,4 +140,12 @@ export function listGroups() {
 
 export function listAuditEvents() {
   return apiRequest<AuditEvent[]>("/admin/audit/events");
+}
+
+export function getHealthDetails() {
+  return apiRequest<HealthDetails>("/admin/health/details");
+}
+
+export function listProviders() {
+  return apiRequest<{ providers: Provider[] }>("/providers");
 }

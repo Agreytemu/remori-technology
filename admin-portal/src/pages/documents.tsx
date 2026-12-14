@@ -25,11 +25,11 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/page-header";
-import { EmptyPanel, ErrorPanel, LoadingPanel, NotConnectedPanel } from "@/components/common/state-panels";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
 import { WebsiteTabs } from "@/components/common/website-tabs";
 import { createDocument, deleteDocument, listAdminDocuments, updateDocument } from "@/features/website/api";
 import type { WebsiteDocument } from "@/features/website/types";
-import { errorMessage, isApiConfigured } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { useLocale } from "@/lib/locale-context";
 
 const documentSchema = z.object({
@@ -70,7 +70,7 @@ export function DocumentsPage() {
   const documents = useQuery({
     queryKey: ["website", "documents"],
     queryFn: listAdminDocuments,
-    enabled: isApiConfigured,
+    enabled: true,
   });
 
   const form = useForm<DocumentFormValues>({
@@ -130,15 +130,6 @@ export function DocumentsPage() {
     onError: (error) => setMutationError(errorMessage(error)),
   });
 
-  if (!isApiConfigured) {
-    return (
-      <div className="grid gap-6">
-        <PageHeader eyebrow={t.website} title={t.documents} description={t.previewMode} />
-        <WebsiteTabs />
-        <NotConnectedPanel title={t.documents} />
-      </div>
-    );
-  }
 
   return (
     <div className="grid gap-6">

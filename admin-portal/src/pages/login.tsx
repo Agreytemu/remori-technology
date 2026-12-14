@@ -166,15 +166,6 @@ export function LoginPage() {
             </Alert>
           ) : null}
 
-          <p className="text-center">
-            <button
-              type="button"
-              onClick={() => navigate("/website/projects")}
-              className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-            >
-              {t.previewMode}
-            </button>
-          </p>
         </div>
       </main>
     </div>

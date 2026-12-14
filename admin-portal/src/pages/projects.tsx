@@ -24,11 +24,11 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/page-header";
-import { EmptyPanel, ErrorPanel, LoadingPanel, NotConnectedPanel } from "@/components/common/state-panels";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
 import { WebsiteTabs } from "@/components/common/website-tabs";
 import { createProject, deleteProject, listAdminProjects, updateProject } from "@/features/website/api";
 import type { Project } from "@/features/website/types";
-import { errorMessage, isApiConfigured } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { useLocale } from "@/lib/locale-context";
 
 const projectSchema = z.object({
@@ -67,7 +67,7 @@ export function ProjectsPage() {
   const projects = useQuery({
     queryKey: ["website", "projects"],
     queryFn: listAdminProjects,
-    enabled: isApiConfigured,
+    enabled: true,
   });
 
   const form = useForm<ProjectFormValues>({
@@ -120,15 +120,6 @@ export function ProjectsPage() {
     onError: (error) => setMutationError(errorMessage(error)),
   });
 
-  if (!isApiConfigured) {
-    return (
-      <div className="grid gap-6">
-        <PageHeader eyebrow={t.website} title={t.projects} description={t.previewMode} />
-        <WebsiteTabs />
-        <NotConnectedPanel title={t.projects} />
-      </div>
-    );
-  }
 
   return (
     <div className="grid gap-6">

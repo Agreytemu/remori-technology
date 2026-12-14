@@ -21,7 +21,6 @@ export type Copy = {
   signOut: string;
   search: string;
   notConfigured: string;
-  previewMode: string;
   loading: string;
   error: string;
   retry: string;
