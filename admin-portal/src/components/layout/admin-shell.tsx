@@ -72,7 +72,6 @@ type NavSection = {
 };
 
 const navigation: NavSection[] = [
-  { items: [{ label: "overview", to: "/overview", icon: LayoutDashboard }] },
   {
     group: "vicoba",
     items: [
@@ -114,7 +113,6 @@ const groupLabels: Record<string, Record<Locale, string>> = {
 };
 
 const routeLabels: Record<string, string> = {
-  overview: "overview",
   reviews: "review",
   members: "people",
   groups: "groups",
@@ -130,7 +128,6 @@ const routeLabels: Record<string, string> = {
 };
 
 const itemLabels: Record<string, keyof Copy> = {
-  overview: "overview",
   review: "review",
   people: "people",
   groups: "groups",
@@ -202,7 +199,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild tooltip={t.adminPortal}>
-                <Link to="/overview">
+                <Link to="/website/projects">
                   <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
                     V
                   </div>
@@ -229,7 +226,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   {section.items.map((item) => {
                     const Icon = item.icon;
                     const active = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
-                    const label = t[itemLabels[item.label] ?? "overview"];
+                    const label = t[itemLabels[item.label] ?? "projects"];
                     return (
                       <SidebarMenuItem key={item.to}>
                         <SidebarMenuButton asChild isActive={active} tooltip={label}>
@@ -360,7 +357,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <CommandGroup heading={t.adminPortal}>
             {allItems.map((item) => {
               const Icon = item.icon;
-              const label = t[itemLabels[item.label] ?? "overview"];
+              const label = t[itemLabels[item.label] ?? "projects"];
               return (
                 <CommandItem
                   key={item.to}

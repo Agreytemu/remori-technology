@@ -38,7 +38,7 @@ export function LoginPage() {
     setServerError(null);
     try {
       await login({ phone: values.phone.trim(), password: values.password });
-      navigate("/overview", { replace: true });
+      navigate("/website/projects", { replace: true });
     } catch (error) {
       setServerError(errorMessage(error));
     } finally {
@@ -169,7 +169,7 @@ export function LoginPage() {
           <p className="text-center">
             <button
               type="button"
-              onClick={() => navigate("/overview")}
+              onClick={() => navigate("/website/projects")}
               className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
             >
               {t.previewMode}

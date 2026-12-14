@@ -8,7 +8,11 @@ import { onUnauthorized } from "@/lib/session";
 import { useLocale, type Locale } from "@/lib/locale-context";
 
 const LoginPage = lazy(() => import("@/pages/login").then((module) => ({ default: module.LoginPage })));
-const OverviewPage = lazy(() => import("@/pages/overview").then((module) => ({ default: module.OverviewPage })));
+const ReviewsPage = lazy(() => import("@/pages/reviews").then((module) => ({ default: module.ReviewsPage })));
+const MembersPage = lazy(() => import("@/pages/members").then((module) => ({ default: module.MembersPage })));
+const GroupsPage = lazy(() => import("@/pages/groups").then((module) => ({ default: module.GroupsPage })));
+const SupportPage = lazy(() => import("@/pages/support").then((module) => ({ default: module.SupportPage })));
+const AuditPage = lazy(() => import("@/pages/audit").then((module) => ({ default: module.AuditPage })));
 const ProjectsPage = lazy(() => import("@/pages/projects").then((module) => ({ default: module.ProjectsPage })));
 const DocumentsPage = lazy(() => import("@/pages/documents").then((module) => ({ default: module.DocumentsPage })));
 const ModulePlaceholderPage = lazy(() => import("@/pages/module-placeholder").then((module) => ({ default: module.ModulePlaceholderPage })));
@@ -84,16 +88,15 @@ export default function App() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<Navigate to="/overview" replace />} />
-        <Route path="/overview" element={<Protected><OverviewPage /></Protected>} />
-        <Route path="/reviews" element={<Protected><ModulePlaceholderPage titleKey="review" capabilities={capabilities("review")} /></Protected>} />
-        <Route path="/members" element={<Protected><ModulePlaceholderPage titleKey="people" capabilities={capabilities("members")} /></Protected>} />
-        <Route path="/groups" element={<Protected><ModulePlaceholderPage titleKey="groups" capabilities={capabilities("groups")} /></Protected>} />
+        <Route path="/" element={<Navigate to="/website/projects" replace />} />
+        <Route path="/reviews" element={<Protected><ReviewsPage /></Protected>} />
+        <Route path="/members" element={<Protected><MembersPage /></Protected>} />
+        <Route path="/groups" element={<Protected><GroupsPage /></Protected>} />
         <Route path="/finance" element={<Protected><ModulePlaceholderPage titleKey="finance" capabilities={capabilities("finance")} /></Protected>} />
         <Route path="/community" element={<Protected><ModulePlaceholderPage titleKey="community" capabilities={capabilities("community")} /></Protected>} />
-        <Route path="/support" element={<Protected><ModulePlaceholderPage titleKey="support" capabilities={capabilities("support")} /></Protected>} />
+        <Route path="/support" element={<Protected><SupportPage /></Protected>} />
         <Route path="/platform" element={<Protected><ModulePlaceholderPage titleKey="platform" capabilities={capabilities("platform")} /></Protected>} />
-        <Route path="/audit" element={<Protected><ModulePlaceholderPage titleKey="audit" capabilities={capabilities("audit")} /></Protected>} />
+        <Route path="/audit" element={<Protected><AuditPage /></Protected>} />
         <Route path="/settings" element={<Protected><ModulePlaceholderPage titleKey="settings" capabilities={capabilities("settings")} /></Protected>} />
         <Route path="/website" element={<Navigate to="/website/projects" replace />} />
         <Route path="/website/projects" element={<Protected><ProjectsPage /></Protected>} />
