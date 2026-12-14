@@ -5,13 +5,13 @@ This repository contains the Remori public website and administration portal.
 ## Public website
 
 ```bash
-cd website
+cd remori-website
 npm install
 npm run dev
 npm run build
 ```
 
-Deploy directory: `website/dist`
+Deploy directory: `remori-website/dist`
 
 ## Admin portal
 
