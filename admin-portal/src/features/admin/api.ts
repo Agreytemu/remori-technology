@@ -134,7 +134,13 @@ export type AdminFinanceProviders = {
   financialProviders: Array<{
     id: string;
     name: string;
-    status: "connected" | "not_configured";
+    status: "connected" | "disabled" | "not_configured";
+    enabled: boolean;
+    credentialsConfigured: boolean;
+    callbackUrl: string | null;
+    lastTestedAt: string | null;
+    lastTestSucceeded: boolean;
+    updatedAt: string | null;
   }>;
   carrierProviders: Array<{
     id: string;
@@ -151,6 +157,21 @@ export type AdminFinanceProviders = {
     status: "connected" | "catalog_only";
   }>;
   checkedAt: string;
+};
+
+export type AdminProviderTransaction = {
+  id: string;
+  groupId: string;
+  groupName: string;
+  memberId: string;
+  memberName: string;
+  kind: "share_contribution" | "loan_repayment" | "member_payout";
+  amount: number;
+  fee: number;
+  currency: string;
+  status: string;
+  providerTransactionId: string | null;
+  createdAt: string;
 };
 
 export function getDashboardSummary() {
@@ -202,6 +223,35 @@ export function getAdminFinanceOverview() {
 
 export function getAdminFinanceProviders() {
   return apiRequest<AdminFinanceProviders>("/admin/finance/providers");
+}
+
+export function saveAblinerConfig(input: {
+  apiKey?: string;
+  webhookSecret?: string;
+  callbackUrl: string;
+}) {
+  return apiRequest<{ id: string; credentialsConfigured: boolean; enabled: boolean }>(
+    "/admin/finance/providers/abliner",
+    { method: "PUT", body: input }
+  );
+}
+
+export function testAblinerConnection() {
+  return apiRequest<{ connected: boolean; balance: number; currency: string }>(
+    "/admin/finance/providers/abliner/test",
+    { method: "POST" }
+  );
+}
+
+export function setAblinerEnabled(enabled: boolean) {
+  return apiRequest<{ id: string; enabled: boolean }>(
+    "/admin/finance/providers/abliner/enabled",
+    { method: "PATCH", body: { enabled } }
+  );
+}
+
+export function getAdminProviderTransactions() {
+  return apiRequest<AdminProviderTransaction[]>("/admin/finance/providers/transactions");
 }
 
 export function listAuditEvents() {

@@ -1,10 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, Radio } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
-import { getAdminFinanceProviders, getHealthDetails } from "@/features/admin/api";
+import {
+  getAdminFinanceProviders,
+  getAdminProviderTransactions,
+  getHealthDetails,
+  saveAblinerConfig,
+  setAblinerEnabled,
+  testAblinerConnection,
+} from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
@@ -12,6 +22,11 @@ import { useLocale } from "@/lib/locale-context";
 export function FinanceProvidersPage() {
   const { locale } = useLocale();
   const sw = locale === "sw";
+  const queryClient = useQueryClient();
+  const [apiKey, setApiKey] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [callbackUrl, setCallbackUrl] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
   const providers = useQuery({
     queryKey: ["admin", "finance", "providers"],
     queryFn: getAdminFinanceProviders,
@@ -22,6 +37,38 @@ export function FinanceProvidersPage() {
     queryFn: getHealthDetails,
     enabled: isApiConfigured,
   });
+  const transactions = useQuery({
+    queryKey: ["admin", "finance", "provider-transactions"],
+    queryFn: getAdminProviderTransactions,
+    enabled: isApiConfigured,
+  });
+  const abliner = providers.data?.financialProviders.find((item) => item.id === "abliner");
+  const saveConfig = useMutation({
+    mutationFn: saveAblinerConfig,
+    onSuccess: async () => {
+      setApiKey("");
+      setWebhookSecret("");
+      setActionMessage(sw ? "Mipangilio imehifadhiwa; provider amezimwa hadi jaribio lifanikiwe." : "Configuration saved; provider remains disabled until its connection test succeeds.");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "finance", "providers"] });
+    },
+  });
+  const testConnection = useMutation({
+    mutationFn: testAblinerConnection,
+    onSuccess: async (result) => {
+      setActionMessage(`${sw ? "Muunganisho umefanikiwa" : "Connection succeeded"} · ${result.currency} ${result.balance.toLocaleString()}`);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "finance", "providers"] });
+    },
+  });
+  const toggleProvider = useMutation({
+    mutationFn: setAblinerEnabled,
+    onSuccess: async (result) => {
+      setActionMessage(result.enabled
+        ? (sw ? "Abliner imewezeshwa." : "Abliner is enabled.")
+        : (sw ? "Abliner imezimwa." : "Abliner is disabled."));
+      await queryClient.invalidateQueries({ queryKey: ["admin", "finance", "providers"] });
+    },
+  });
+  const actionError = saveConfig.error ?? testConnection.error ?? toggleProvider.error;
 
   return (
     <div className="grid gap-6">
@@ -36,46 +83,162 @@ export function FinanceProvidersPage() {
       {providers.isPending || health.isPending ? <LoadingPanel /> : null}
       {providers.isError ? <ErrorPanel message={errorMessage(providers.error)} onRetry={() => providers.refetch()} /> : null}
       {health.isError ? <ErrorPanel message={errorMessage(health.error)} onRetry={() => health.refetch()} /> : null}
+      {transactions.isError ? <ErrorPanel message={errorMessage(transactions.error)} onRetry={() => transactions.refetch()} /> : null}
 
       {providers.data ? (
         <>
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><CreditCard className="size-5" />{sw ? "Njia za malipo zilizounganishwa" : "Connected payment providers"}</CardTitle>
+              <CardTitle className="flex items-center gap-2"><CreditCard className="size-5" />Abliner</CardTitle>
               <CardDescription>
                 {sw
-                  ? "Hali hii inategemea muunganisho wa API wa malipo, si kuwepo kwa jina la mtoa huduma kwenye katalogi."
-                  : "This status reflects an operational payment API connection, not merely a provider name in the catalog."}
+                  ? "TZS Mobile Money. Funguo huhifadhiwa kwa usimbaji fiche upande wa seva na hazionyeshwi tena baada ya kuhifadhi."
+                  : "Tanzania TZS Mobile Money. Credentials are encrypted server-side and are never returned after saving."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+                <div className="grid gap-1">
+                  <p className="font-medium">{abliner?.name ?? "Abliner"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {abliner?.credentialsConfigured
+                      ? `${sw ? "Webhook URL" : "Webhook URL"}: ${abliner.callbackUrl}`
+                      : (sw ? "Haijawekwa" : "Not configured")}
+                  </p>
+                  {abliner?.lastTestedAt ? (
+                    <p className="text-xs text-muted-foreground">
+                      {sw ? "Jaribio la mwisho" : "Last connection test"}: {formatDateTime(abliner.lastTestedAt)}
+                    </p>
+                  ) : null}
+                </div>
+                <Badge variant={abliner?.enabled ? "default" : "outline"}>
+                  {abliner?.enabled ? (sw ? "Imewezeshwa" : "Enabled") : abliner?.credentialsConfigured ? (sw ? "Imezimwa" : "Disabled") : (sw ? "Haijawekwa" : "Not configured")}
+                </Badge>
+              </div>
+
+              <form
+                className="grid gap-3 md:max-w-2xl"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setActionMessage("");
+                  saveConfig.mutate({
+                    ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+                    ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
+                    callbackUrl: callbackUrl.trim() || abliner?.callbackUrl || "",
+                  });
+                }}
+              >
+                <label className="grid gap-1.5 text-sm">
+                  <span>{sw ? "Abliner API key" : "Abliner API key"}</span>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={apiKey}
+                    onChange={(event) => setApiKey(event.target.value)}
+                    placeholder={abliner?.credentialsConfigured ? (sw ? "Acha tupu ili kubakiza key iliyopo" : "Leave blank to keep the stored key") : "tsl_live_…"}
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span>{sw ? "Webhook signing secret" : "Webhook signing secret"}</span>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={webhookSecret}
+                    onChange={(event) => setWebhookSecret(event.target.value)}
+                    placeholder={abliner?.credentialsConfigured ? (sw ? "Acha tupu ili kubakiza secret iliyopo" : "Leave blank to keep the stored secret") : "whsec_…"}
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span>HTTPS callback URL</span>
+                  <Input
+                    type="url"
+                    required={!abliner?.callbackUrl}
+                    value={callbackUrl || abliner?.callbackUrl || ""}
+                    onChange={(event) => setCallbackUrl(event.target.value)}
+                    placeholder="https://api.example.com/api/v1/webhooks/abliner"
+                  />
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {sw
+                    ? "Weka callback URL hii pia kwenye Abliner Dashboard. Hakuna majaribio ya malipo halisi yatakayofanywa."
+                    : "Register this HTTPS URL in the Abliner Dashboard. Connection testing only reads wallet balance; no payment is sent."}
+                </p>
+                {actionError ? <p className="text-sm text-destructive">{errorMessage(actionError)}</p> : null}
+                {actionMessage ? <p role="status" className="text-sm text-primary">{actionMessage}</p> : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={saveConfig.isPending}>
+                    {saveConfig.isPending ? (sw ? "Inahifadhi..." : "Saving…") : (sw ? "Hifadhi mipangilio" : "Save configuration")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!abliner?.credentialsConfigured || testConnection.isPending}
+                    onClick={() => {
+                      setActionMessage("");
+                      testConnection.mutate();
+                    }}
+                  >
+                    {testConnection.isPending ? (sw ? "Inajaribu..." : "Testing…") : (sw ? "Jaribu muunganisho" : "Test connection")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={abliner?.enabled ? "destructive" : "secondary"}
+                    disabled={
+                      !abliner?.credentialsConfigured ||
+                      (!abliner.enabled && !abliner.lastTestSucceeded) ||
+                      toggleProvider.isPending
+                    }
+                    onClick={() => {
+                      setActionMessage("");
+                      toggleProvider.mutate(!abliner?.enabled);
+                    }}
+                  >
+                    {abliner?.enabled ? (sw ? "Zima Abliner" : "Disable Abliner") : (sw ? "Wezesha Abliner" : "Enable Abliner")}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{sw ? "Miamala ya Abliner" : "Abliner transactions"}</CardTitle>
+              <CardDescription>
+                {sw ? "Miamala ya hivi karibuni; namba za simu na secrets hazionyeshwi." : "Recent provider activity. Phone numbers and credentials are not displayed."}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {providers.data.financialProviders.length === 0 ? (
-                <div className="flex gap-3 rounded-lg border border-dashed p-4">
-                  <CircleAlert className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-                  <div className="grid gap-1">
-                    <p className="text-sm font-medium">{sw ? "Hakuna mtoa huduma wa malipo aliyeunganishwa" : "No financial payment provider is connected"}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {sw
-                        ? "Hakuna API ya benki, mobile money au payment gateway iliyowezeshwa kwa miamala ya fedha. Usajili wa mitandao hapa chini si uthibitisho wa muunganisho wa malipo."
-                        : "No bank, mobile-money or payment-gateway API is enabled for financial transactions. The network catalog below does not indicate a payment integration."}
-                    </p>
-                  </div>
+              {transactions.isPending ? <LoadingPanel /> : null}
+              {transactions.data?.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground">
+                        <th className="p-2">{sw ? "Kikundi" : "Group"}</th>
+                        <th className="p-2">{sw ? "Mwanachama" : "Member"}</th>
+                        <th className="p-2">{sw ? "Aina" : "Type"}</th>
+                        <th className="p-2">{sw ? "Kiasi" : "Amount"}</th>
+                        <th className="p-2">{sw ? "Hali" : "Status"}</th>
+                        <th className="p-2">{sw ? "Tarehe" : "Created"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transactions.data.map((transaction) => (
+                        <tr className="border-b last:border-0" key={transaction.id}>
+                          <td className="p-2">{transaction.groupName}</td>
+                          <td className="p-2">{transaction.memberName}</td>
+                          <td className="p-2">{transaction.kind.replaceAll("_", " ")}</td>
+                          <td className="p-2">{transaction.currency} {transaction.amount.toLocaleString()}</td>
+                          <td className="p-2"><Badge variant={transaction.status === "completed" ? "default" : "outline"}>{transaction.status}</Badge></td>
+                          <td className="p-2">{formatDateTime(transaction.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {providers.data.financialProviders.map((provider) => (
-                    <div key={provider.id} className="flex items-center justify-between gap-3 rounded-lg border p-4">
-                      <div>
-                        <p className="font-medium">{provider.name}</p>
-                        <p className="text-xs text-muted-foreground">{provider.id}</p>
-                      </div>
-                      <Badge variant={provider.status === "connected" ? "default" : "outline"}>
-                        {provider.status === "connected" ? (sw ? "Imeunganishwa" : "Connected") : (sw ? "Haijawekwa" : "Not configured")}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              )}
+              ) : !transactions.isPending ? (
+                <p className="text-sm text-muted-foreground">{sw ? "Hakuna miamala ya provider bado." : "No provider transactions yet."}</p>
+              ) : null}
             </CardContent>
           </Card>
 
