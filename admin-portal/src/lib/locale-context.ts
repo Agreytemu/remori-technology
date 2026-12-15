@@ -8,6 +8,7 @@ export type Copy = {
   people: string;
   groups: string;
   finance: string;
+  financeProviders: string;
   community: string;
   support: string;
   platform: string;

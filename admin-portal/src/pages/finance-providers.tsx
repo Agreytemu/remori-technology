@@ -1,0 +1,171 @@
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, Radio } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/page-header";
+import { ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
+import { getAdminFinanceProviders, getHealthDetails } from "@/features/admin/api";
+import { errorMessage, isApiConfigured } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
+
+export function FinanceProvidersPage() {
+  const { locale } = useLocale();
+  const sw = locale === "sw";
+  const providers = useQuery({
+    queryKey: ["admin", "finance", "providers"],
+    queryFn: getAdminFinanceProviders,
+    enabled: isApiConfigured,
+  });
+  const health = useQuery({
+    queryKey: ["admin", "finance", "provider-health"],
+    queryFn: getHealthDetails,
+    enabled: isApiConfigured,
+  });
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        eyebrow={sw ? "VICOBA · MIUNGANISHO" : "VICOBA · INTEGRATIONS"}
+        title={sw ? "Watoa huduma za fedha" : "Financial providers"}
+        description={sw
+          ? "Thibitisha hali halisi ya watoa huduma wa malipo na mitandao inayotambuliwa na mfumo."
+          : "Review the verified status of payment providers and mobile networks recognized by the platform."}
+      />
+
+      {providers.isPending || health.isPending ? <LoadingPanel /> : null}
+      {providers.isError ? <ErrorPanel message={errorMessage(providers.error)} onRetry={() => providers.refetch()} /> : null}
+      {health.isError ? <ErrorPanel message={errorMessage(health.error)} onRetry={() => health.refetch()} /> : null}
+
+      {providers.data ? (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><CreditCard className="size-5" />{sw ? "Njia za malipo zilizounganishwa" : "Connected payment providers"}</CardTitle>
+              <CardDescription>
+                {sw
+                  ? "Hali hii inategemea muunganisho wa API wa malipo, si kuwepo kwa jina la mtoa huduma kwenye katalogi."
+                  : "This status reflects an operational payment API connection, not merely a provider name in the catalog."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {providers.data.financialProviders.length === 0 ? (
+                <div className="flex gap-3 rounded-lg border border-dashed p-4">
+                  <CircleAlert className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+                  <div className="grid gap-1">
+                    <p className="text-sm font-medium">{sw ? "Hakuna mtoa huduma wa malipo aliyeunganishwa" : "No financial payment provider is connected"}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {sw
+                        ? "Hakuna API ya benki, mobile money au payment gateway iliyowezeshwa kwa miamala ya fedha. Usajili wa mitandao hapa chini si uthibitisho wa muunganisho wa malipo."
+                        : "No bank, mobile-money or payment-gateway API is enabled for financial transactions. The network catalog below does not indicate a payment integration."}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {providers.data.financialProviders.map((provider) => (
+                    <div key={provider.id} className="flex items-center justify-between gap-3 rounded-lg border p-4">
+                      <div>
+                        <p className="font-medium">{provider.name}</p>
+                        <p className="text-xs text-muted-foreground">{provider.id}</p>
+                      </div>
+                      <Badge variant={provider.status === "connected" ? "default" : "outline"}>
+                        {provider.status === "connected" ? (sw ? "Imeunganishwa" : "Connected") : (sw ? "Haijawekwa" : "Not configured")}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Radio className="size-5" />{sw ? "Katalogi ya mitandao ya simu" : "Mobile network catalog"}</CardTitle>
+              <CardDescription>
+                {sw
+                  ? "Mitandao inayotambuliwa kwa usomaji wa voucher; vitendo vya uthibitishaji, malipo na salio vinaonyesha uwezo halisi uliopo."
+                  : "Networks recognized for voucher scanning; validation, redemption and balance capabilities reflect the actual integration state."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 md:grid-cols-2">
+              {providers.data.carrierProviders.map((provider) => {
+                const connected = provider.status === "connected";
+                const capabilities = [
+                  [sw ? "Usomaji wa barcode" : "Barcode scan", provider.capabilities.barcodeScan],
+                  [sw ? "Uthibitishaji" : "Validation", provider.capabilities.voucherValidation],
+                  [sw ? "Ukombozi wa voucher" : "Redemption", provider.capabilities.redemption],
+                  [sw ? "Salio" : "Balance lookup", provider.capabilities.balanceLookup],
+                ] as const;
+                return (
+                  <article key={provider.id} className="grid gap-3 rounded-lg border p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="grid gap-1">
+                        <h2 className="font-medium">{provider.name}</h2>
+                        <p className="text-xs text-muted-foreground">{provider.products.join(" · ")}</p>
+                      </div>
+                      <Badge variant={connected ? "default" : "outline"}>
+                        {connected ? (sw ? "Imeunganishwa" : "Connected") : (sw ? "Katalogi tu" : "Catalog only")}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {capabilities.map(([label, enabled]) => (
+                        <div key={label} className="flex items-center gap-2 text-xs text-muted-foreground">
+                          {enabled
+                            ? <CheckCircle2 className="size-3.5 text-primary" />
+                            : <CircleAlert className="size-3.5" />}
+                          <span>{label}: {enabled ? (sw ? "ndiyo" : "yes") : (sw ? "hapana" : "no")}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {provider.officialWebsite ? (
+                      <a
+                        className="inline-flex w-fit items-center gap-1 text-xs text-primary underline-offset-4 hover:underline"
+                        href={provider.officialWebsite}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {provider.officialWebsite}<ExternalLink className="size-3" />
+                      </a>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          {health.data ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{sw ? "Huduma nyingine zilizounganishwa" : "Other configured services"}</CardTitle>
+                <CardDescription>
+                  {sw
+                    ? "SMS na hifadhi ni huduma za jukwaa; si njia za kupokea au kutuma fedha."
+                    : "SMS and evidence storage are platform services, not channels for collecting or disbursing money."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {[
+                  [sw ? "Ujumbe wa SMS" : "SMS delivery", health.data.smsMode],
+                  [sw ? "Hifadhi ya nyaraka" : "Evidence storage", health.data.evidenceStorage],
+                  [sw ? "Hali ya database" : "Database status", health.data.database],
+                ].map(([label, value]) => {
+                  const configured = value === "production" || value === "connected" || value === "configured";
+                  return (
+                    <div key={label} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                      <span className="text-sm text-muted-foreground">{label}</span>
+                      <Badge variant={configured ? "default" : "outline"}>{value}</Badge>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            {sw ? "Imekaguliwa: " : "Checked: "}{formatDateTime(providers.data.checkedAt)}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -17,6 +17,8 @@ const PlatformPage = lazy(() => import("@/pages/platform").then((module) => ({ d
 const SettingsPage = lazy(() => import("@/pages/settings").then((module) => ({ default: module.SettingsPage })));
 const ProjectsPage = lazy(() => import("@/pages/projects").then((module) => ({ default: module.ProjectsPage })));
 const DocumentsPage = lazy(() => import("@/pages/documents").then((module) => ({ default: module.DocumentsPage })));
+const FinancePage = lazy(() => import("@/pages/finance").then((module) => ({ default: module.FinancePage })));
+const FinanceProvidersPage = lazy(() => import("@/pages/finance-providers").then((module) => ({ default: module.FinanceProvidersPage })));
 
 function RouteFallback() {
   const { t } = useLocale();
@@ -57,6 +59,8 @@ export default function App() {
         <Route path="/reviews" element={<Protected><ReviewsPage /></Protected>} />
         <Route path="/members" element={<Protected><MembersPage /></Protected>} />
         <Route path="/groups" element={<Protected><GroupsPage /></Protected>} />
+        <Route path="/finance" element={<Protected><FinancePage /></Protected>} />
+        <Route path="/finance/providers" element={<Protected><FinanceProvidersPage /></Protected>} />
         <Route path="/support" element={<Protected><SupportPage /></Protected>} />
         <Route path="/platform" element={<Protected><PlatformPage /></Protected>} />
         <Route path="/audit" element={<Protected><AuditPage /></Protected>} />

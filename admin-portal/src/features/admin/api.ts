@@ -89,10 +89,68 @@ export type Provider = {
   officialWebsite: string | null;
   products: ("airtime" | "bundle")[];
   capabilities: {
+    barcodeScan?: boolean;
     voucherValidation: boolean;
     redemption: boolean;
-    balance: boolean;
+    balance?: boolean;
+    balanceLookup?: boolean;
   };
+};
+
+export type AdminFinanceOverview = {
+  summary: {
+    groups: number;
+    groupsWithFinance: number;
+    totalShares: number;
+    currencyTotals: Record<string, { shareValue: number; outstandingBalance: number }>;
+    activeLoans: number;
+    pendingApplications: number;
+  };
+  groups: Array<{
+    id: string;
+    name: string;
+    status: string;
+    currency: string;
+    memberCount: number;
+    totalShares: number;
+    shareValue: number;
+    activeLoans: number;
+    outstandingBalance: number;
+    pendingApplications: number;
+    lastActivity: string | null;
+  }>;
+  pendingApplications: Array<{
+    id: string;
+    groupName: string;
+    currency: string;
+    amount: number;
+    status: string;
+    createdAt: string;
+  }>;
+  asOf: string;
+};
+
+export type AdminFinanceProviders = {
+  financialProviders: Array<{
+    id: string;
+    name: string;
+    status: "connected" | "not_configured";
+  }>;
+  carrierProviders: Array<{
+    id: string;
+    name: string;
+    aliases: string[];
+    officialWebsite: string | null;
+    products: ("airtime" | "bundle")[];
+    capabilities: {
+      barcodeScan: boolean;
+      voucherValidation: boolean;
+      redemption: boolean;
+      balanceLookup: boolean;
+    };
+    status: "connected" | "catalog_only";
+  }>;
+  checkedAt: string;
 };
 
 export function getDashboardSummary() {
@@ -136,6 +194,14 @@ export function listUsers(search = "") {
 
 export function listGroups() {
   return apiRequest<AdminGroup[]>("/admin/groups");
+}
+
+export function getAdminFinanceOverview() {
+  return apiRequest<AdminFinanceOverview>("/admin/finance/overview");
+}
+
+export function getAdminFinanceProviders() {
+  return apiRequest<AdminFinanceProviders>("/admin/finance/providers");
 }
 
 export function listAuditEvents() {

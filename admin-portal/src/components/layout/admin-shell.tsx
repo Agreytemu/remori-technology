@@ -8,6 +8,7 @@ import {
   FileText,
   FolderKanban,
   Globe2,
+  CreditCard,
   LogOut,
   Moon,
   Search,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Sun,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -73,6 +75,8 @@ const navigation: NavSection[] = [
       { label: "review", to: "/reviews", icon: BadgeCheck },
       { label: "people", to: "/members", icon: Users },
       { label: "groups", to: "/groups", icon: ShieldCheck },
+      { label: "finance", to: "/finance", icon: Wallet },
+      { label: "financeProviders", to: "/finance/providers", icon: CreditCard },
     ],
   },
   {
@@ -109,6 +113,8 @@ const routeLabels: Record<string, string> = {
   reviews: "review",
   members: "people",
   groups: "groups",
+  finance: "finance",
+  providers: "financeProviders",
   support: "support",
   platform: "platform",
   website: "website",
@@ -122,6 +128,8 @@ const itemLabels: Record<string, keyof Copy> = {
   review: "review",
   people: "people",
   groups: "groups",
+  finance: "finance",
+  financeProviders: "financeProviders",
   support: "support",
   platform: "platform",
   projects: "projects",
