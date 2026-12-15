@@ -36,7 +36,7 @@ export function SettingsPage() {
               {session?.user.roles.map((role) => <Badge key={role} variant="outline">{role}</Badge>)}
             </div>
           </div>
-          <Button variant="outline" onClick={() => void signOut().then(() => navigate("/login", { replace: true }))}>
+          <Button variant="destructive" onClick={() => void signOut().then(() => navigate("/login", { replace: true }))}>
             {locale === "sw" ? "Toka" : "Sign out"}
           </Button>
         </CardContent>

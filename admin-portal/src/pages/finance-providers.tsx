@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
+import { TransientFeedback } from "@/components/common/transient-feedback";
+import { Switch } from "@/components/ui/switch";
 import {
   getAdminFinanceProviders,
   getAdminProviderTransactions,
@@ -56,6 +58,11 @@ export function FinanceProvidersPage() {
     },
   });
   const actionError = testConnection.error ?? toggleProvider.error;
+  const clearActionFeedback = () => {
+    setActionMessage("");
+    testConnection.reset();
+    toggleProvider.reset();
+  };
 
   return (
     <div className="grid gap-6">
@@ -98,8 +105,12 @@ export function FinanceProvidersPage() {
                     </p>
                   ) : null}
                 </div>
-                <Badge variant={abliner?.enabled ? "default" : "outline"}>
-                  {abliner?.enabled ? (sw ? "Imewezeshwa" : "Enabled") : abliner?.credentialsConfigured ? (sw ? "Imezimwa" : "Disabled") : (sw ? "Haijawekwa" : "Not configured")}
+                <Badge variant={abliner?.credentialsConfigured && abliner.enabled ? "default" : "outline"}>
+                  {!abliner?.credentialsConfigured
+                    ? (sw ? "Haijawekwa" : "Not configured")
+                    : abliner.enabled
+                      ? (sw ? "Imewezeshwa" : "Enabled")
+                      : (sw ? "Imezimwa" : "Disabled")}
                 </Badge>
               </div>
 
@@ -116,38 +127,48 @@ export function FinanceProvidersPage() {
                 ) : null}
                 <p className="text-xs text-muted-foreground">
                   {sw
-                    ? "Weka callback URL kwenye Abliner Dashboard. Jaribio la muunganisho husoma salio pekee; halitumi malipo."
-                    : "Register the HTTPS callback URL in the Abliner Dashboard. Connection testing only reads wallet balance; no payment is sent."}
+                    ? "Weka callback URL kwenye Abliner Dashboard. Jaribio la muunganisho ni la hiari; husoma salio pekee na halitumi malipo."
+                    : "Register the HTTPS callback URL in the Abliner Dashboard. Connection testing is optional, reads wallet balance only, and does not send a payment."}
                 </p>
-                {actionError ? <p className="text-sm text-destructive">{errorMessage(actionError)}</p> : null}
-                {actionMessage ? <p role="status" className="text-sm text-primary">{actionMessage}</p> : null}
+                <TransientFeedback
+                  title={sw ? "Imeshindikana" : "Action failed"}
+                  message={actionError ? errorMessage(actionError) : null}
+                />
+                <TransientFeedback
+                  title={sw ? "Imefaulu" : "Success"}
+                  message={actionMessage || null}
+                  tone="success"
+                />
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     disabled={!abliner?.credentialsConfigured || testConnection.isPending}
                     onClick={() => {
-                      setActionMessage("");
+                      clearActionFeedback();
                       testConnection.mutate();
                     }}
                   >
                     {testConnection.isPending ? (sw ? "Inajaribu..." : "Testing…") : (sw ? "Jaribu muunganisho" : "Test connection")}
                   </Button>
-                  <Button
-                    type="button"
-                    variant={abliner?.enabled ? "destructive" : "secondary"}
-                    disabled={
-                      !abliner?.credentialsConfigured ||
-                      (!abliner.enabled && !abliner.lastTestSucceeded) ||
-                      toggleProvider.isPending
-                    }
-                    onClick={() => {
-                      setActionMessage("");
-                      toggleProvider.mutate(!abliner?.enabled);
-                    }}
-                  >
-                    {abliner?.enabled ? (sw ? "Zima Abliner" : "Disable Abliner") : (sw ? "Wezesha Abliner" : "Enable Abliner")}
-                  </Button>
+                  <label className="flex min-h-9 items-center gap-3 rounded-md border px-3">
+                    <span className="text-sm font-medium">
+                      {sw ? "Abliner imewezeshwa" : "Abliner enabled"}
+                    </span>
+                    <Switch
+                      className="data-checked:bg-destructive"
+                      checked={Boolean(abliner?.enabled)}
+                      disabled={
+                        toggleProvider.isPending ||
+                        (!abliner?.credentialsConfigured && !abliner?.enabled)
+                      }
+                      aria-label={sw ? "Washa au zima Abliner" : "Enable or disable Abliner"}
+                      onCheckedChange={(enabled) => {
+                        clearActionFeedback();
+                        toggleProvider.mutate(enabled);
+                      }}
+                    />
+                  </label>
                 </div>
               </div>
             </CardContent>

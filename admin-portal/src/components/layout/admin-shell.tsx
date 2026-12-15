@@ -278,7 +278,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     <Settings className="size-4" />
                     {t.settings}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={handleSignOut}>
+                  <DropdownMenuItem variant="destructive" onSelect={handleSignOut}>
                     <LogOut className="size-4" />
                     {t.signOut}
                   </DropdownMenuItem>

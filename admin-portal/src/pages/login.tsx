@@ -7,6 +7,7 @@ import { AlertCircle, Globe2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { TransientFeedback } from "@/components/common/transient-feedback";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -93,13 +94,10 @@ export function LoginPage() {
             </p>
           </div>
 
-          {serverError ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertTitle>{isSw ? "Imeshindikana kuingia" : "Sign-in failed"}</AlertTitle>
-              <AlertDescription>{serverError}</AlertDescription>
-            </Alert>
-          ) : null}
+          <TransientFeedback
+            title={isSw ? "Imeshindikana kuingia" : "Sign-in failed"}
+            message={serverError}
+          />
 
           <Card>
             <CardContent className="pt-6">

@@ -26,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
+import { TransientFeedback } from "@/components/common/transient-feedback";
 import { WebsiteTabs } from "@/components/common/website-tabs";
 import { createDocument, deleteDocument, listAdminDocuments, updateDocument } from "@/features/website/api";
 import type { WebsiteDocument } from "@/features/website/types";
@@ -107,6 +108,7 @@ export function DocumentsPage() {
       };
       return editing ? updateDocument(editing.id, input) : createDocument(input);
     },
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["website", "documents"] });
       setDialogOpen(false);
@@ -116,6 +118,7 @@ export function DocumentsPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteDocument(id),
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["website", "documents"] });
     },
@@ -124,6 +127,7 @@ export function DocumentsPage() {
 
   const toggle = useMutation({
     mutationFn: (document: WebsiteDocument) => updateDocument(document.id, { published: !document.published }),
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["website", "documents"] });
     },
@@ -151,7 +155,10 @@ export function DocumentsPage() {
 
       <WebsiteTabs />
 
-      {mutationError ? <ErrorPanel message={mutationError} /> : null}
+      <TransientFeedback
+        title={locale === "sw" ? "Kitendo kimeshindwa" : "Action failed"}
+        message={mutationError}
+      />
       {documents.isPending ? <LoadingPanel /> : null}
       {documents.isError ? <ErrorPanel message={errorMessage(documents.error)} onRetry={() => documents.refetch()} /> : null}
       {documents.isSuccess && documents.data.length === 0 ? (
@@ -199,7 +206,7 @@ export function DocumentsPage() {
                       </Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label={t.remove}>
+                          <Button variant="destructive" size="icon" aria-label={t.remove}>
                             <Trash2 className="size-4" />
                           </Button>
                         </AlertDialogTrigger>
@@ -214,7 +221,7 @@ export function DocumentsPage() {
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => remove.mutate(document.id)}>{t.remove}</AlertDialogAction>
+                            <AlertDialogAction variant="destructive" onClick={() => remove.mutate(document.id)}>{t.remove}</AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>

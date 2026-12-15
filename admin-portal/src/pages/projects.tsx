@@ -25,6 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
+import { TransientFeedback } from "@/components/common/transient-feedback";
 import { WebsiteTabs } from "@/components/common/website-tabs";
 import { createProject, deleteProject, listAdminProjects, updateProject } from "@/features/website/api";
 import type { Project } from "@/features/website/types";
@@ -97,6 +98,7 @@ export function ProjectsPage() {
       };
       return editing ? updateProject(editing.id, input) : createProject(input);
     },
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["website", "projects"] });
       setDialogOpen(false);
@@ -106,6 +108,7 @@ export function ProjectsPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteProject(id),
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["website", "projects"] });
     },
@@ -114,6 +117,7 @@ export function ProjectsPage() {
 
   const toggle = useMutation({
     mutationFn: (project: Project) => updateProject(project.id, { published: !project.published }),
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["website", "projects"] });
     },
@@ -141,7 +145,10 @@ export function ProjectsPage() {
 
       <WebsiteTabs />
 
-      {mutationError ? <ErrorPanel message={mutationError} /> : null}
+      <TransientFeedback
+        title={locale === "sw" ? "Kitendo kimeshindwa" : "Action failed"}
+        message={mutationError}
+      />
       {projects.isPending ? <LoadingPanel /> : null}
       {projects.isError ? <ErrorPanel message={errorMessage(projects.error)} onRetry={() => projects.refetch()} /> : null}
       {projects.isSuccess && projects.data.length === 0 ? (
@@ -189,7 +196,7 @@ export function ProjectsPage() {
                       </Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label={t.remove}>
+                          <Button variant="destructive" size="icon" aria-label={t.remove}>
                             <Trash2 className="size-4" />
                           </Button>
                         </AlertDialogTrigger>
@@ -204,7 +211,7 @@ export function ProjectsPage() {
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => remove.mutate(project.id)}>{t.remove}</AlertDialogAction>
+                            <AlertDialogAction variant="destructive" onClick={() => remove.mutate(project.id)}>{t.remove}</AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>

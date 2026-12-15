@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
+import { TransientFeedback } from "@/components/common/transient-feedback";
 import { decideIdentityReview, getIdentityReview, listIdentityReviews } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
 import { useLocale } from "@/lib/locale-context";
@@ -41,6 +42,7 @@ export function ReviewsPage() {
       applicantVisibleNote: applicantNote,
       stepUpPassword,
     }),
+    onMutate: () => setMutationError(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["admin", "identity-reviews"] });
       setSelectedId(null);
@@ -63,7 +65,10 @@ export function ReviewsPage() {
         title={locale === "sw" ? "Foleni ya uhakiki" : "Review queue"}
         description={locale === "sw" ? "Maombi ya kikundi yanakadiliwa na binadamu. Ushahidi hauonyeshwi bila API ya hatua ya ziada." : "Leadership applications are reviewed by staff. Evidence is not exposed without the secured evidence workflow."}
       />
-      {mutationError ? <ErrorPanel message={mutationError} /> : null}
+      <TransientFeedback
+        title={locale === "sw" ? "Uamuzi umeshindikana" : "Decision failed"}
+        message={mutationError}
+      />
       {reviews.isPending ? <LoadingPanel /> : null}
       {reviews.isError ? <ErrorPanel message={errorMessage(reviews.error)} onRetry={() => reviews.refetch()} /> : null}
       {reviews.isSuccess && reviews.data.length === 0 ? (
@@ -125,7 +130,7 @@ export function ReviewsPage() {
                 <Label>{locale === "sw" ? "Uamuzi" : "Decision"}</Label>
                 <div className="flex flex-wrap gap-2">
                   {(["approve", "reject", "request_more_information"] as const).map((value) => (
-                    <Button key={value} type="button" variant={decision === value ? "default" : "outline"} onClick={() => setDecision(value)}>
+                    <Button key={value} type="button" variant={decision === value ? (value === "reject" ? "destructive" : "default") : "outline"} onClick={() => setDecision(value)}>
                       {value === "approve" ? "Approve" : value === "reject" ? "Reject" : "Request info"}
                     </Button>
                   ))}
@@ -147,7 +152,11 @@ export function ReviewsPage() {
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={close}>{locale === "sw" ? "Ghairi" : "Cancel"}</Button>
-            <Button disabled={!selectedId || !internalNote.trim() || !stepUpPassword || submit.isPending} onClick={() => submit.mutate()}>
+            <Button
+              variant={decision === "reject" ? "destructive" : "default"}
+              disabled={!selectedId || !internalNote.trim() || !stepUpPassword || submit.isPending}
+              onClick={() => submit.mutate()}
+            >
               {submit.isPending ? "..." : locale === "sw" ? "Hifadhi uamuzi" : "Submit decision"}
             </Button>
           </DialogFooter>
