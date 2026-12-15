@@ -23,7 +23,7 @@ Phase 0/1 foundation:
 cd admin-portal
 npm install
 cp .env.example .env
-# set VITE_API_URL to the API base URL, e.g. http://localhost:4000
+# set VITE_API_URL to the API base URL (production: https://vikoba-kidigitali-4hhi.onrender.com)
 npm run dev
 ```
 
