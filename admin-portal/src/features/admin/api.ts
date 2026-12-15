@@ -137,6 +137,7 @@ export type AdminFinanceProviders = {
     status: "connected" | "disabled" | "not_configured";
     enabled: boolean;
     credentialsConfigured: boolean;
+    missingEnvironmentVariables?: string[];
     callbackUrl: string | null;
     lastTestedAt: string | null;
     lastTestSucceeded: boolean;
@@ -223,17 +224,6 @@ export function getAdminFinanceOverview() {
 
 export function getAdminFinanceProviders() {
   return apiRequest<AdminFinanceProviders>("/admin/finance/providers");
-}
-
-export function saveAblinerConfig(input: {
-  apiKey?: string;
-  webhookSecret?: string;
-  callbackUrl: string;
-}) {
-  return apiRequest<{ id: string; credentialsConfigured: boolean; enabled: boolean }>(
-    "/admin/finance/providers/abliner",
-    { method: "PUT", body: input }
-  );
 }
 
 export function testAblinerConnection() {

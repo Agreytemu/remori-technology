@@ -4,14 +4,12 @@ import { CheckCircle2, CircleAlert, CreditCard, ExternalLink, Radio } from "luci
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/page-header";
 import { ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
 import {
   getAdminFinanceProviders,
   getAdminProviderTransactions,
   getHealthDetails,
-  saveAblinerConfig,
   setAblinerEnabled,
   testAblinerConnection,
 } from "@/features/admin/api";
@@ -23,9 +21,6 @@ export function FinanceProvidersPage() {
   const { locale } = useLocale();
   const sw = locale === "sw";
   const queryClient = useQueryClient();
-  const [apiKey, setApiKey] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
-  const [callbackUrl, setCallbackUrl] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const providers = useQuery({
     queryKey: ["admin", "finance", "providers"],
@@ -43,15 +38,7 @@ export function FinanceProvidersPage() {
     enabled: isApiConfigured,
   });
   const abliner = providers.data?.financialProviders.find((item) => item.id === "abliner");
-  const saveConfig = useMutation({
-    mutationFn: saveAblinerConfig,
-    onSuccess: async () => {
-      setApiKey("");
-      setWebhookSecret("");
-      setActionMessage(sw ? "Mipangilio imehifadhiwa; provider amezimwa hadi jaribio lifanikiwe." : "Configuration saved; provider remains disabled until its connection test succeeds.");
-      await queryClient.invalidateQueries({ queryKey: ["admin", "finance", "providers"] });
-    },
-  });
+  const missingEnvironmentVariables = abliner?.missingEnvironmentVariables ?? [];
   const testConnection = useMutation({
     mutationFn: testAblinerConnection,
     onSuccess: async (result) => {
@@ -68,7 +55,7 @@ export function FinanceProvidersPage() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "finance", "providers"] });
     },
   });
-  const actionError = saveConfig.error ?? testConnection.error ?? toggleProvider.error;
+  const actionError = testConnection.error ?? toggleProvider.error;
 
   return (
     <div className="grid gap-6">
@@ -92,8 +79,8 @@ export function FinanceProvidersPage() {
               <CardTitle className="flex items-center gap-2"><CreditCard className="size-5" />Abliner</CardTitle>
               <CardDescription>
                 {sw
-                  ? "TZS Mobile Money. Funguo huhifadhiwa kwa usimbaji fiche upande wa seva na hazionyeshwi tena baada ya kuhifadhi."
-                  : "Tanzania TZS Mobile Money. Credentials are encrypted server-side and are never returned after saving."}
+                  ? "TZS Mobile Money. Funguo husomwa kutoka mazingira ya backend pekee; hazitumwi au kuonyeshwa kwenye portal."
+                  : "Tanzania TZS Mobile Money. Credentials are loaded only from the backend environment and are never sent to or shown in this portal."}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-5">
@@ -116,59 +103,25 @@ export function FinanceProvidersPage() {
                 </Badge>
               </div>
 
-              <form
-                className="grid gap-3 md:max-w-2xl"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setActionMessage("");
-                  saveConfig.mutate({
-                    ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-                    ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
-                    callbackUrl: callbackUrl.trim() || abliner?.callbackUrl || "",
-                  });
-                }}
-              >
-                <label className="grid gap-1.5 text-sm">
-                  <span>{sw ? "Abliner API key" : "Abliner API key"}</span>
-                  <Input
-                    type="password"
-                    autoComplete="new-password"
-                    value={apiKey}
-                    onChange={(event) => setApiKey(event.target.value)}
-                    placeholder={abliner?.credentialsConfigured ? (sw ? "Acha tupu ili kubakiza key iliyopo" : "Leave blank to keep the stored key") : "tsl_live_…"}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm">
-                  <span>{sw ? "Webhook signing secret" : "Webhook signing secret"}</span>
-                  <Input
-                    type="password"
-                    autoComplete="new-password"
-                    value={webhookSecret}
-                    onChange={(event) => setWebhookSecret(event.target.value)}
-                    placeholder={abliner?.credentialsConfigured ? (sw ? "Acha tupu ili kubakiza secret iliyopo" : "Leave blank to keep the stored secret") : "whsec_…"}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm">
-                  <span>HTTPS callback URL</span>
-                  <Input
-                    type="url"
-                    required={!abliner?.callbackUrl}
-                    value={callbackUrl || abliner?.callbackUrl || ""}
-                    onChange={(event) => setCallbackUrl(event.target.value)}
-                    placeholder="https://api.example.com/api/v1/webhooks/abliner"
-                  />
-                </label>
+              <div className="grid gap-3 rounded-lg border p-4 md:max-w-2xl">
+                <p className="text-sm">
+                  {abliner?.credentialsConfigured
+                    ? (sw ? "Taarifa za provider zimesomwa kutoka backend environment." : "Provider credentials are loaded from the backend environment.")
+                    : (sw ? "Weka variables zifuatazo kwenye mazingira ya backend kisha anzisha upya huduma." : "Set the following variables in the backend environment, then restart the service.")}
+                </p>
+                {!abliner?.credentialsConfigured && missingEnvironmentVariables.length ? (
+                  <ul className="list-inside list-disc text-sm text-muted-foreground">
+                    {missingEnvironmentVariables.map((variable) => <li key={variable}>{variable}</li>)}
+                  </ul>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   {sw
-                    ? "Weka callback URL hii pia kwenye Abliner Dashboard. Hakuna majaribio ya malipo halisi yatakayofanywa."
-                    : "Register this HTTPS URL in the Abliner Dashboard. Connection testing only reads wallet balance; no payment is sent."}
+                    ? "Weka callback URL kwenye Abliner Dashboard. Jaribio la muunganisho husoma salio pekee; halitumi malipo."
+                    : "Register the HTTPS callback URL in the Abliner Dashboard. Connection testing only reads wallet balance; no payment is sent."}
                 </p>
                 {actionError ? <p className="text-sm text-destructive">{errorMessage(actionError)}</p> : null}
                 {actionMessage ? <p role="status" className="text-sm text-primary">{actionMessage}</p> : null}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" disabled={saveConfig.isPending}>
-                    {saveConfig.isPending ? (sw ? "Inahifadhi..." : "Saving…") : (sw ? "Hifadhi mipangilio" : "Save configuration")}
-                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -196,7 +149,7 @@ export function FinanceProvidersPage() {
                     {abliner?.enabled ? (sw ? "Zima Abliner" : "Disable Abliner") : (sw ? "Wezesha Abliner" : "Enable Abliner")}
                   </Button>
                 </div>
-              </form>
+              </div>
             </CardContent>
           </Card>
 

@@ -32,4 +32,4 @@ Copy each `.env.example` file to `.env` and set the deployed API URL.
 - Public website API: `https://vikoba-kidigitali-4hhi.onrender.com`
 - Add the deployed admin portal's exact origin to the backend's `ALLOWED_ORIGINS`.
 
-Abliner API credentials and webhook configuration are entered in **VICOBA → Financial providers** in the admin portal. They are encrypted in the backend database using `PII_ENCRYPTION_KEY`; do not add the provider credentials to frontend environment variables.
+Abliner API credentials are set only in the backend deployment environment as `ABLINER_API_KEY`, `ABLINER_WEBHOOK_SECRET`, and `ABLINER_CALLBACK_URL`. The admin portal reports their configuration status and provides connection testing and enable/disable controls; it never receives the secret values.
