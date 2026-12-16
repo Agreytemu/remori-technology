@@ -9,10 +9,10 @@ import { PageHeader } from "@/components/common/page-header";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
 import { listSupportReports, updateSupportReport, type SupportReport } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
-import { useLocale } from "@/lib/locale-context";
+import { labelStatus, useLocale } from "@/lib/locale-context";
 
 export function SupportPage() {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("all");
   const reports = useQuery({
@@ -28,15 +28,15 @@ export function SupportPage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Msaada" title={locale === "sw" ? "Ripoti za hitilafu" : "Support reports"} description={locale === "sw" ? "Imetoka kwenye app, ikijumuisha app/device metadata." : "Submitted from the app with app and device metadata."} />
+      <PageHeader eyebrow="Msaada" title={locale === "sw" ? "Ripoti za hitilafu" : "Support reports"} description={locale === "sw" ? "Zimetumwa kutoka kwenye programu, pamoja na taarifa za programu na kifaa." : "Submitted from the app with app and device metadata."} />
       <Select value={status} onValueChange={setStatus}>
         <SelectTrigger className="w-full max-w-xs"><SelectValue /></SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All</SelectItem>
-          <SelectItem value="open">Open</SelectItem>
-          <SelectItem value="in_progress">In progress</SelectItem>
-          <SelectItem value="resolved">Resolved</SelectItem>
-          <SelectItem value="closed">Closed</SelectItem>
+          <SelectItem value="all">{locale === "sw" ? "Zote" : "All"}</SelectItem>
+          <SelectItem value="open">{labelStatus(locale, "open")}</SelectItem>
+          <SelectItem value="in_progress">{labelStatus(locale, "in_progress")}</SelectItem>
+          <SelectItem value="resolved">{labelStatus(locale, "resolved")}</SelectItem>
+          <SelectItem value="closed">{labelStatus(locale, "closed")}</SelectItem>
         </SelectContent>
       </Select>
       {reports.isPending ? <LoadingPanel /> : null}
@@ -47,14 +47,14 @@ export function SupportPage() {
           <CardHeader><CardTitle>{locale === "sw" ? "Foleni ya msaada" : "Support queue"}</CardTitle></CardHeader>
           <CardContent>
             <Table>
-              <TableHeader><TableRow><TableHead>{locale === "sw" ? "Aina" : "Category"}</TableHead><TableHead>{locale === "sw" ? "Maelezo" : "Description"}</TableHead><TableHead>App</TableHead><TableHead>{locale === "sw" ? "Hali" : "Status"}</TableHead><TableHead></TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>{locale === "sw" ? "Aina" : "Category"}</TableHead><TableHead>{locale === "sw" ? "Maelezo" : "Description"}</TableHead><TableHead>{locale === "sw" ? "Programu" : "App"}</TableHead><TableHead>{t.status}</TableHead><TableHead></TableHead></TableRow></TableHeader>
               <TableBody>
                 {reports.data.map((report) => (
                   <TableRow key={report.id}>
                     <TableCell><Badge variant="outline">{report.category}</Badge></TableCell>
                     <TableCell className="max-w-md">{report.description}</TableCell>
                     <TableCell className="text-muted-foreground">{report.appVersion} · {report.platform}</TableCell>
-                    <TableCell><Badge variant="outline">{report.status}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{labelStatus(locale, report.status)}</Badge></TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="outline"
@@ -65,7 +65,11 @@ export function SupportPage() {
                           nextStatus: report.status === "open" ? "in_progress" : report.status === "in_progress" ? "resolved" : "closed",
                         })}
                       >
-                        {report.status === "open" ? "Start" : report.status === "in_progress" ? "Resolve" : "Close"}
+                        {report.status === "open"
+                          ? locale === "sw" ? "Anza kushughulikia" : "Start"
+                          : report.status === "in_progress"
+                            ? locale === "sw" ? "Tatua" : "Resolve"
+                            : locale === "sw" ? "Funga" : "Close"}
                       </Button>
                     </TableCell>
                   </TableRow>

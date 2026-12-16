@@ -85,11 +85,11 @@ export function LoginPage() {
         <div className="w-full max-w-sm space-y-6">
           <div className="grid gap-1.5 text-center">
             <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              {isSw ? "Ingia kwenye portal" : "Sign in to the portal"}
+              {isSw ? "Ingia kwenye tovuti ya wasimamizi" : "Sign in to the portal"}
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {isSw
-                ? "Tumia akaunti ya staff iliyoidhinishwa. Ruhusa zinakaguliwa na server."
+                ? "Tumia akaunti ya mtumishi iliyoidhinishwa. Seva hukagua ruhusa zako."
                 : "Use an authorized staff account. Roles are enforced on the server."}
             </p>
           </div>
@@ -119,7 +119,7 @@ export function LoginPage() {
                           aria-invalid={fieldState.invalid}
                         />
                         <FieldDescription>
-                          {isSw ? "Tumia namba iliyosajiliwa na akaunti ya staff." : "Use the number registered to your staff account."}
+                          {isSw ? "Tumia namba iliyosajiliwa kwenye akaunti yako ya mtumishi." : "Use the number registered to your staff account."}
                         </FieldDescription>
                         {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
                       </Field>

@@ -13,7 +13,7 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-
 import { TransientFeedback } from "@/components/common/transient-feedback";
 import { decideIdentityReview, getIdentityReview, listIdentityReviews } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
-import { useLocale } from "@/lib/locale-context";
+import { labelStatus, useLocale } from "@/lib/locale-context";
 
 export function ReviewsPage() {
   const { locale } = useLocale();
@@ -63,7 +63,7 @@ export function ReviewsPage() {
       <PageHeader
         eyebrow={locale === "sw" ? "Usalama na utambulisho" : "Identity and leadership"}
         title={locale === "sw" ? "Foleni ya uhakiki" : "Review queue"}
-        description={locale === "sw" ? "Maombi ya kikundi yanakadiliwa na binadamu. Ushahidi hauonyeshwi bila API ya hatua ya ziada." : "Leadership applications are reviewed by staff. Evidence is not exposed without the secured evidence workflow."}
+        description={locale === "sw" ? "Maombi ya uongozi wa kikundi yanakaguliwa na watu. Ushahidi utaonekana tu kupitia njia salama ya uhakiki." : "Leadership applications are reviewed by staff. Evidence is not exposed without the secured evidence workflow."}
       />
       <TransientFeedback
         title={locale === "sw" ? "Uamuzi umeshindikana" : "Decision failed"}
@@ -98,9 +98,9 @@ export function ReviewsPage() {
                       <div className="font-medium">{item.applicant.name}</div>
                       <div className="text-xs text-muted-foreground">{item.applicant.maskedPhone}</div>
                     </TableCell>
-                    <TableCell>{item.requestType === "create_group" ? "Create group" : "Become leader"}</TableCell>
+                    <TableCell>{item.requestType === "create_group" ? (locale === "sw" ? "Anzisha kikundi" : "Create group") : (locale === "sw" ? "Omba kuwa kiongozi" : "Become leader")}</TableCell>
                     <TableCell>{item.groupName}</TableCell>
-                    <TableCell><Badge variant="outline">{item.status}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{labelStatus(locale, item.status)}</Badge></TableCell>
                     <TableCell className="text-right">
                       <Button variant="outline" size="sm" onClick={() => setSelectedId(item.id)}>
                         {locale === "sw" ? "Fungua" : "Open"}
@@ -131,7 +131,11 @@ export function ReviewsPage() {
                 <div className="flex flex-wrap gap-2">
                   {(["approve", "reject", "request_more_information"] as const).map((value) => (
                     <Button key={value} type="button" variant={decision === value ? (value === "reject" ? "destructive" : "default") : "outline"} onClick={() => setDecision(value)}>
-                      {value === "approve" ? "Approve" : value === "reject" ? "Reject" : "Request info"}
+                      {value === "approve"
+                        ? locale === "sw" ? "Kubali" : "Approve"
+                        : value === "reject"
+                          ? locale === "sw" ? "Kataa" : "Reject"
+                          : locale === "sw" ? "Omba taarifa zaidi" : "Request info"}
                     </Button>
                   ))}
                 </div>

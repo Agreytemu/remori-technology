@@ -6,10 +6,10 @@ import { PageHeader } from "@/components/common/page-header";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
 import { listGroups } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
-import { useLocale } from "@/lib/locale-context";
+import { labelStatus, useLocale } from "@/lib/locale-context";
 
 export function GroupsPage() {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const groups = useQuery({
     queryKey: ["admin", "groups"],
     queryFn: listGroups,
@@ -17,21 +17,21 @@ export function GroupsPage() {
   });
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="VICOBA" title={locale === "sw" ? "Vikundi" : "Groups"} description={locale === "sw" ? "Muhtasari wa vikundi na uanachama." : "Group and membership overview."} />
+      <PageHeader eyebrow="VICOBA" title={t.groups} description={locale === "sw" ? "Muhtasari wa vikundi na wanakikundi." : "Group and membership overview."} />
       {groups.isPending ? <LoadingPanel /> : null}
       {groups.isError ? <ErrorPanel message={errorMessage(groups.error)} onRetry={() => groups.refetch()} /> : null}
-      {groups.isSuccess && groups.data.length === 0 ? <EmptyPanel title={locale === "sw" ? "Hakuna vikundi" : "No groups"} /> : null}
+      {groups.isSuccess && groups.data.length === 0 ? <EmptyPanel title={locale === "sw" ? `Hakuna ${t.groups.toLocaleLowerCase("sw-TZ")}` : "No groups"} /> : null}
       {groups.isSuccess && groups.data.length > 0 ? (
         <Card>
-          <CardHeader><CardTitle>{locale === "sw" ? "Saraka ya vikundi" : "Group directory"}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{locale === "sw" ? `Orodha ya ${t.groups.toLocaleLowerCase("sw-TZ")}` : "Group directory"}</CardTitle></CardHeader>
           <CardContent>
             <Table>
-              <TableHeader><TableRow><TableHead>{locale === "sw" ? "Jina" : "Name"}</TableHead><TableHead>{locale === "sw" ? "Hali" : "Status"}</TableHead><TableHead>{locale === "sw" ? "Fedha" : "Currency"}</TableHead><TableHead>{locale === "sw" ? "Wanachama" : "Members"}</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>{locale === "sw" ? "Jina" : "Name"}</TableHead><TableHead>{locale === "sw" ? "Hali" : "Status"}</TableHead><TableHead>{locale === "sw" ? "Sarafu" : "Currency"}</TableHead><TableHead>{locale === "sw" ? "Wanakikundi" : "Members"}</TableHead></TableRow></TableHeader>
               <TableBody>
                 {groups.data.map((group) => (
                   <TableRow key={group.id}>
                     <TableCell className="font-medium">{group.name}</TableCell>
-                    <TableCell><Badge variant="outline">{group.status}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{labelStatus(locale, group.status)}</Badge></TableCell>
                     <TableCell>{group.currency}</TableCell>
                     <TableCell>{group.memberCount}</TableCell>
                   </TableRow>

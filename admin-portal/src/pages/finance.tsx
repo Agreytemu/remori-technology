@@ -15,7 +15,7 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-
 import { getAdminFinanceOverview } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { useLocale } from "@/lib/locale-context";
+import { labelStatus, useLocale } from "@/lib/locale-context";
 
 function money(value: number, currency = "TZS") {
   return new Intl.NumberFormat("sw-TZ", {
@@ -73,7 +73,7 @@ export function FinancePage() {
         eyebrow={sw ? "VICOBA · USIMAMIZI" : "VICOBA · ADMINISTRATION"}
         title={sw ? "Usimamizi wa fedha" : "Financial operations"}
         description={sw
-          ? "Fuatilia hisa, mikopo na maombi yanayosubiri katika vikundi vyote. Maamuzi ya mikopo na miamala hubaki kwa viongozi wa kikundi walioidhinishwa."
+          ? "Fuatilia hisa, mikopo na maombi yanayosubiri katika vikundi vyote. Maamuzi ya mikopo na miamala hubaki kwa viongozi walioidhinishwa wa kikundi."
           : "Monitor shares, loans and pending applications across groups. Loan decisions and member transactions remain with authorized group leaders."}
         action={
           <Link className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" to="/finance/providers">
@@ -117,7 +117,7 @@ export function FinancePage() {
           <Card>
             <CardHeader>
               <CardTitle>{sw ? "Ufuatiliaji wa fedha kwa kikundi" : "Group financial monitoring"}</CardTitle>
-              <CardDescription>{sw ? "Taarifa za jumla; admin haingii kama mwanachama wala kuidhinisha maombi ya kikundi." : "Platform-level oversight; admins do not act as group members or approve group loan applications."}</CardDescription>
+              <CardDescription>{sw ? "Huu ni muhtasari wa mfumo; msimamizi haingii kama mwanakikundi wala kuidhinisha maombi ya mkopo ya kikundi." : "Platform-level oversight; admins do not act as group members or approve group loan applications."}</CardDescription>
             </CardHeader>
             <CardContent>
               {data.groups.length === 0 ? (
@@ -129,7 +129,7 @@ export function FinancePage() {
                       <TableRow>
                         <TableHead>{sw ? "Kikundi" : "Group"}</TableHead>
                         <TableHead>{sw ? "Hali" : "Status"}</TableHead>
-                        <TableHead className="text-right">{sw ? "Wanachama" : "Members"}</TableHead>
+                        <TableHead className="text-right">{sw ? "Wanakikundi" : "Members"}</TableHead>
                         <TableHead className="text-right">{sw ? "Hisa" : "Shares"}</TableHead>
                         <TableHead className="text-right">{sw ? "Mikopo hai" : "Active loans"}</TableHead>
                         <TableHead className="text-right">{sw ? "Deni lililobaki" : "Outstanding"}</TableHead>
@@ -141,7 +141,7 @@ export function FinancePage() {
                       {data.groups.map((group) => (
                         <TableRow key={group.id}>
                           <TableCell className="min-w-40 font-medium">{group.name}</TableCell>
-                          <TableCell><Badge variant={group.status === "active" ? "default" : "outline"}>{group.status}</Badge></TableCell>
+                          <TableCell><Badge variant={group.status === "active" ? "default" : "outline"}>{labelStatus(locale, group.status)}</Badge></TableCell>
                           <TableCell className="text-right tabular-nums">{group.memberCount}</TableCell>
                           <TableCell className="text-right tabular-nums" title={money(group.shareValue, group.currency)}>{group.totalShares.toLocaleString()}</TableCell>
                           <TableCell className="text-right tabular-nums">{group.activeLoans}</TableCell>
@@ -183,7 +183,7 @@ export function FinancePage() {
                         <TableRow key={application.id}>
                           <TableCell className="font-medium">{application.groupName}</TableCell>
                           <TableCell>{money(application.amount, application.currency)}</TableCell>
-                          <TableCell><Badge variant="outline">{application.status}</Badge></TableCell>
+                          <TableCell><Badge variant="outline">{labelStatus(locale, application.status)}</Badge></TableCell>
                           <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(application.createdAt)}</TableCell>
                         </TableRow>
                       ))}

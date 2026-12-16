@@ -45,7 +45,7 @@ export function KatibaPage() {
     onSuccess: async () => {
       setFeedback({
         tone: "success",
-        message: locale === "sw" ? "Katiba ya default imehifadhiwa." : "Default constitution saved.",
+        message: locale === "sw" ? "Katiba ya msingi imehifadhiwa." : "Default constitution saved.",
       });
       if (fileRef.current) fileRef.current.value = "";
       await refresh();
@@ -69,7 +69,7 @@ export function KatibaPage() {
         eyebrow="VICOBA"
         title={locale === "sw" ? "Katiba ya VICOBA Kidigitali" : "Default VICOBA constitution"}
         description={locale === "sw"
-          ? "PDF hii ndiyo katiba ya msingi inayotumika na vikundi. Ikiwa admin ameichapisha, inaonekana kwenye maeneo yote yaliyotengwa na admin."
+          ? "PDF hii ndiyo katiba ya msingi inayotumika na vikundi. Msimamizi akiichapisha, itaonekana kwenye sehemu zilizowekwa kwa ajili yake."
           : "This PDF is the default constitution used by groups. When published by admin, it appears everywhere admin has placed it."}
       />
       <TransientFeedback
@@ -122,7 +122,7 @@ export function KatibaPage() {
             </>
           ) : (
             <p className="text-muted-foreground">
-              {locale === "sw" ? "Hakuna katiba ya default iliyopakiwa bado." : "No default constitution has been uploaded yet."}
+              {locale === "sw" ? "Bado hakuna katiba ya msingi iliyopakiwa." : "No default constitution has been uploaded yet."}
             </p>
           )}
         </CardContent>

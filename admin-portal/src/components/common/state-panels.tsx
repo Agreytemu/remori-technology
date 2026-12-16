@@ -62,7 +62,7 @@ export function NotConnectedPanel({ title, children }: { title: string; children
       </CardHeader>
       <CardContent className="text-sm text-muted-foreground">
         {children ?? (locale === "sw"
-          ? "Moduli hii inahitaji API ya admin kabla ya kutumika. Hakuna takwimu za majaribio zinazoonyeshwa."
+          ? "Sehemu hii inahitaji huduma ya usimamizi kabla ya kutumika. Hakuna takwimu za kubuni zinazoonyeshwa."
           : "This module needs an admin API before it can be used. No sample figures are shown.")}
       </CardContent>
     </Card>

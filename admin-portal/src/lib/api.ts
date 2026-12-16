@@ -1,4 +1,5 @@
 import { getSnapshot, notifyUnauthorized, setSession, type AdminSession } from "./session";
+import { apiErrorMessage, safeErrorMessage } from "./api-errors";
 
 const rawBaseUrl = import.meta.env.VITE_API_URL as string | undefined;
 export const API_BASE_URL = (rawBaseUrl ?? "").trim().replace(/\/+$/, "");
@@ -16,13 +17,21 @@ export class ApiError extends Error {
   code: string;
   status: number;
   requestId?: string;
+  diagnosticMessage?: string;
 
-  constructor(code: string, message: string, status: number, requestId?: string) {
+  constructor(
+    code: string,
+    message: string,
+    status: number,
+    requestId?: string,
+    diagnosticMessage?: string
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
     this.requestId = requestId;
+    this.diagnosticMessage = diagnosticMessage;
   }
 }
 
@@ -122,10 +131,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (!response.ok) {
       const errorBody = (await response.json().catch(() => null)) as ApiErrorBody | null;
       if (response.status === 401) notifyUnauthorized();
+      const code = errorBody?.error?.code ?? "REQUEST_FAILED";
+      const serverMessage = errorBody?.error?.message;
       throw new ApiError(
-        errorBody?.error?.code ?? "REQUEST_FAILED",
-        errorBody?.error?.message ?? "Ombi halijakamilika. Tafadhali jaribu tena.",
-        response.status
+        code,
+        apiErrorMessage(code, response.status, serverMessage),
+        response.status,
+        errorBody?.error?.requestId,
+        serverMessage
       );
     }
     return (await response.blob()) as T;
@@ -141,9 +154,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (!response.ok) {
     const errorBody = (payload ?? {}) as ApiErrorBody;
     const code = errorBody.error?.code ?? (response.status === 404 ? "NOT_FOUND" : "REQUEST_FAILED");
-    const message = errorBody.error?.message ?? "Ombi halijakamilika. Tafadhali jaribu tena.";
+    const serverMessage = errorBody.error?.message;
+    const message = apiErrorMessage(code, response.status, serverMessage);
     if (response.status === 401 && !anonymous) notifyUnauthorized();
-    throw new ApiError(code, message, response.status, errorBody.error?.requestId);
+    throw new ApiError(code, message, response.status, errorBody.error?.requestId, serverMessage);
   }
 
   const envelope = payload as { data?: T };
@@ -153,6 +167,5 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  if (error instanceof Error) return error.message;
-  return "Hitilafu isiyojulikana.";
+  return safeErrorMessage(error);
 }

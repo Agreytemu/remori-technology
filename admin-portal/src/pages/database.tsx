@@ -51,7 +51,7 @@ export function DatabasePage() {
     <div className="grid gap-6">
       <PageHeader
         eyebrow={locale === "sw" ? "Mfumo" : "System"}
-        title={locale === "sw" ? "Rekodi za database" : "Database records"}
+        title={locale === "sw" ? "Rekodi za hifadhidata" : "Database records"}
         description={locale === "sw"
           ? "Kuangalia rekodi halisi kutoka kwenye meza zilizoidhinishwa. Hakuna kuhariri bila kipengele maalum na kumbukumbu ya ukaguzi."
           : "Inspect real records from allowlisted tables. No arbitrary edits are permitted without a dedicated audited workflow."}

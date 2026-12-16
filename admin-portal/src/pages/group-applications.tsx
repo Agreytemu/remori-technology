@@ -21,7 +21,7 @@ import {
   type GroupApplicationDetail,
 } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
-import { useLocale } from "@/lib/locale-context";
+import { labelRole, labelStatus, useLocale } from "@/lib/locale-context";
 
 type Decision = "under_review" | "request_changes" | "approve" | "reject";
 
@@ -163,12 +163,12 @@ export function GroupApplicationsPage() {
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">{item.groupName}</TableCell>
                     <TableCell>{item.applicantName}<div className="text-xs text-muted-foreground">{item.applicantPhone}</div></TableCell>
-                    <TableCell><Badge variant="outline">{item.registrationStatus}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{labelStatus(locale, item.registrationStatus)}</Badge></TableCell>
                     <TableCell>
                       <Badge variant={item.status === "approved" ? "default" : item.status === "rejected" ? "destructive" : "secondary"}>
-                        {item.status}
+                        {labelStatus(locale, item.status)}
                       </Badge>
-                      <div className="text-xs text-muted-foreground">{item.platformActivationStatus}</div>
+                      <div className="text-xs text-muted-foreground">{labelStatus(locale, item.platformActivationStatus)}</div>
                     </TableCell>
                     <TableCell>{item.documentCount}</TableCell>
                     <TableCell className="text-right">
@@ -291,9 +291,9 @@ function DetailDialog({
                 {[detail.region, detail.district, detail.ward, detail.village].filter(Boolean).join(", ")}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Badge variant="outline">{detail.registrationStatus}</Badge>
-                <Badge variant="outline">{detail.status}</Badge>
-                <Badge variant="outline">{detail.platformActivationStatus}</Badge>
+                <Badge variant="outline">{labelStatus(locale, detail.registrationStatus)}</Badge>
+                <Badge variant="outline">{labelStatus(locale, detail.status)}</Badge>
+                <Badge variant="outline">{labelStatus(locale, detail.platformActivationStatus)}</Badge>
               </div>
               {detail.registrationNumber ? (
                 <div className="text-muted-foreground">
@@ -312,7 +312,7 @@ function DetailDialog({
                       <TableRow key={member.id}>
                         <TableCell>{member.fullName}</TableCell>
                         <TableCell>{member.phone || "—"}</TableCell>
-                        <TableCell>{member.role || "Mwanachama"}</TableCell>
+                        <TableCell>{member.role ? labelRole(locale, member.role) : (locale === "sw" ? "Mwanakikundi" : "Member")}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -17,7 +17,7 @@ import {
 } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { useLocale } from "@/lib/locale-context";
+import { labelStatus, labelTransactionKind, useLocale } from "@/lib/locale-context";
 
 export function FinanceProvidersPage() {
   const { locale } = useLocale();
@@ -86,7 +86,7 @@ export function FinanceProvidersPage() {
               <CardTitle className="flex items-center gap-2"><CreditCard className="size-5" />Abliner</CardTitle>
               <CardDescription>
                 {sw
-                  ? "TZS Mobile Money. Funguo husomwa kutoka mazingira ya backend pekee; hazitumwi au kuonyeshwa kwenye portal."
+                  ? "Huduma ya pesa kwa simu ya TZS. Taarifa za siri husomwa kwenye seva pekee; hazitumwi wala kuonyeshwa hapa."
                   : "Tanzania TZS Mobile Money. Credentials are loaded only from the backend environment and are never sent to or shown in this portal."}
               </CardDescription>
             </CardHeader>
@@ -96,7 +96,7 @@ export function FinanceProvidersPage() {
                   <p className="font-medium">{abliner?.name ?? "Abliner"}</p>
                   <p className="text-xs text-muted-foreground">
                     {abliner?.credentialsConfigured
-                      ? `${sw ? "Webhook URL" : "Webhook URL"}: ${abliner.callbackUrl}`
+                      ? `${sw ? "Anwani ya taarifa za malipo" : "Webhook URL"}: ${abliner.callbackUrl}`
                       : (sw ? "Haijawekwa" : "Not configured")}
                   </p>
                   {abliner?.lastTestedAt ? (
@@ -117,8 +117,8 @@ export function FinanceProvidersPage() {
               <div className="grid gap-3 rounded-lg border p-4 md:max-w-2xl">
                 <p className="text-sm">
                   {abliner?.credentialsConfigured
-                    ? (sw ? "Taarifa za provider zimesomwa kutoka backend environment." : "Provider credentials are loaded from the backend environment.")
-                    : (sw ? "Weka variables zifuatazo kwenye mazingira ya backend kisha anzisha upya huduma." : "Set the following variables in the backend environment, then restart the service.")}
+                    ? (sw ? "Taarifa za muunganisho zimesomwa kutoka kwenye mipangilio ya seva." : "Provider credentials are loaded from the backend environment.")
+                    : (sw ? "Weka vigezo vifuatavyo kwenye mipangilio ya seva, kisha anzisha upya huduma." : "Set the following variables in the backend environment, then restart the service.")}
                 </p>
                 {!abliner?.credentialsConfigured && missingEnvironmentVariables.length ? (
                   <ul className="list-inside list-disc text-sm text-muted-foreground">
@@ -127,7 +127,7 @@ export function FinanceProvidersPage() {
                 ) : null}
                 <p className="text-xs text-muted-foreground">
                   {sw
-                    ? "Weka callback URL kwenye Abliner Dashboard. Jaribio la muunganisho ni la hiari; husoma salio pekee na halitumi malipo."
+                    ? "Weka anwani ya taarifa za malipo kwenye dashibodi ya Abliner. Jaribio la muunganisho si lazima; hukagua salio pekee na halitumi malipo."
                     : "Register the HTTPS callback URL in the Abliner Dashboard. Connection testing is optional, reads wallet balance only, and does not send a payment."}
                 </p>
                 <TransientFeedback
@@ -178,7 +178,7 @@ export function FinanceProvidersPage() {
             <CardHeader>
               <CardTitle>{sw ? "Miamala ya Abliner" : "Abliner transactions"}</CardTitle>
               <CardDescription>
-                {sw ? "Miamala ya hivi karibuni; namba za simu na secrets hazionyeshwi." : "Recent provider activity. Phone numbers and credentials are not displayed."}
+                {sw ? "Miamala ya hivi karibuni; namba za simu na taarifa za siri hazionyeshwi." : "Recent provider activity. Phone numbers and credentials are not displayed."}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -189,7 +189,7 @@ export function FinanceProvidersPage() {
                     <thead>
                       <tr className="border-b text-left text-muted-foreground">
                         <th className="p-2">{sw ? "Kikundi" : "Group"}</th>
-                        <th className="p-2">{sw ? "Mwanachama" : "Member"}</th>
+                        <th className="p-2">{sw ? "Mwanakikundi" : "Member"}</th>
                         <th className="p-2">{sw ? "Aina" : "Type"}</th>
                         <th className="p-2">{sw ? "Kiasi" : "Amount"}</th>
                         <th className="p-2">{sw ? "Hali" : "Status"}</th>
@@ -201,9 +201,9 @@ export function FinanceProvidersPage() {
                         <tr className="border-b last:border-0" key={transaction.id}>
                           <td className="p-2">{transaction.groupName}</td>
                           <td className="p-2">{transaction.memberName}</td>
-                          <td className="p-2">{transaction.kind.replaceAll("_", " ")}</td>
+                          <td className="p-2">{labelTransactionKind(locale, transaction.kind)}</td>
                           <td className="p-2">{transaction.currency} {transaction.amount.toLocaleString()}</td>
-                          <td className="p-2"><Badge variant={transaction.status === "completed" ? "default" : "outline"}>{transaction.status}</Badge></td>
+                          <td className="p-2"><Badge variant={transaction.status === "completed" ? "default" : "outline"}>{labelStatus(locale, transaction.status)}</Badge></td>
                           <td className="p-2">{formatDateTime(transaction.createdAt)}</td>
                         </tr>
                       ))}
@@ -211,7 +211,7 @@ export function FinanceProvidersPage() {
                   </table>
                 </div>
               ) : !transactions.isPending ? (
-                <p className="text-sm text-muted-foreground">{sw ? "Hakuna miamala ya provider bado." : "No provider transactions yet."}</p>
+                <p className="text-sm text-muted-foreground">{sw ? "Bado hakuna miamala ya mtoa huduma." : "No provider transactions yet."}</p>
               ) : null}
             </CardContent>
           </Card>
@@ -221,7 +221,7 @@ export function FinanceProvidersPage() {
               <CardTitle className="flex items-center gap-2"><Radio className="size-5" />{sw ? "Katalogi ya mitandao ya simu" : "Mobile network catalog"}</CardTitle>
               <CardDescription>
                 {sw
-                  ? "Mitandao inayotambuliwa kwa usomaji wa voucher; vitendo vya uthibitishaji, malipo na salio vinaonyesha uwezo halisi uliopo."
+                  ? "Mitandao inayotambuliwa kwa kusoma vocha; uthibitishaji, malipo na ukaguzi wa salio vinaonyesha huduma zinazopatikana."
                   : "Networks recognized for voucher scanning; validation, redemption and balance capabilities reflect the actual integration state."}
               </CardDescription>
             </CardHeader>
@@ -229,9 +229,9 @@ export function FinanceProvidersPage() {
               {providers.data.carrierProviders.map((provider) => {
                 const connected = provider.status === "connected";
                 const capabilities = [
-                  [sw ? "Usomaji wa barcode" : "Barcode scan", provider.capabilities.barcodeScan],
+                  [sw ? "Usomaji wa msimbo pau" : "Barcode scan", provider.capabilities.barcodeScan],
                   [sw ? "Uthibitishaji" : "Validation", provider.capabilities.voucherValidation],
-                  [sw ? "Ukombozi wa voucher" : "Redemption", provider.capabilities.redemption],
+                  [sw ? "Ulipaji wa vocha" : "Redemption", provider.capabilities.redemption],
                   [sw ? "Salio" : "Balance lookup", provider.capabilities.balanceLookup],
                 ] as const;
                 return (
@@ -285,13 +285,13 @@ export function FinanceProvidersPage() {
                 {[
                   [sw ? "Ujumbe wa SMS" : "SMS delivery", health.data.smsMode],
                   [sw ? "Hifadhi ya nyaraka" : "Evidence storage", health.data.evidenceStorage],
-                  [sw ? "Hali ya database" : "Database status", health.data.database],
+                  [sw ? "Hali ya hifadhidata" : "Database status", health.data.database],
                 ].map(([label, value]) => {
                   const configured = value === "production" || value === "connected" || value === "configured";
                   return (
                     <div key={label} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                       <span className="text-sm text-muted-foreground">{label}</span>
-                      <Badge variant={configured ? "default" : "outline"}>{value}</Badge>
+                      <Badge variant={configured ? "default" : "outline"}>{labelStatus(locale, String(value))}</Badge>
                     </div>
                   );
                 })}

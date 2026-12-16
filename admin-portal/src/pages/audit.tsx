@@ -17,7 +17,7 @@ export function AuditPage() {
   });
   return (
     <div className="grid gap-6">
-      <PageHeader eyebrow="Usalama" title={locale === "sw" ? "Kumbukumbu" : "Audit log"} description={locale === "sw" ? "Vitendo vyote vya admin vinaonyesha mtendaji na muda." : "Admin actions show the actor and timestamp."} />
+      <PageHeader eyebrow="Usalama" title={locale === "sw" ? "Kumbukumbu" : "Audit log"} description={locale === "sw" ? "Vitendo vyote vya msimamizi vinaonyesha aliyefanya na muda." : "Admin actions show the actor and timestamp."} />
       {events.isPending ? <LoadingPanel /> : null}
       {events.isError ? <ErrorPanel message={errorMessage(events.error)} onRetry={() => events.refetch()} /> : null}
       {events.isSuccess && events.data.length === 0 ? <EmptyPanel title={locale === "sw" ? "Hakuna vitendo" : "No audit events"} /> : null}
@@ -26,7 +26,7 @@ export function AuditPage() {
           <CardHeader><CardTitle>{locale === "sw" ? "Vitendo vya hivi karibuni" : "Recent activity"}</CardTitle></CardHeader>
           <CardContent>
             <Table>
-              <TableHeader><TableRow><TableHead>{locale === "sw" ? "Mtu" : "Actor"}</TableHead><TableHead>{locale === "sw" ? "Kitendo" : "Action"}</TableHead><TableHead>Resource</TableHead><TableHead>{locale === "sw" ? "Muda" : "Time"}</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>{locale === "sw" ? "Mtu" : "Actor"}</TableHead><TableHead>{locale === "sw" ? "Kitendo" : "Action"}</TableHead><TableHead>{locale === "sw" ? "Sehemu" : "Resource"}</TableHead><TableHead>{locale === "sw" ? "Muda" : "Time"}</TableHead></TableRow></TableHeader>
               <TableBody>
                 {events.data.map((event) => (
                   <TableRow key={event.id}>

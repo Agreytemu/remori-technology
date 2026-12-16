@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-panels";
 import { getHealthDetails, listProviders } from "@/features/admin/api";
 import { errorMessage } from "@/lib/api";
-import { useLocale } from "@/lib/locale-context";
+import { labelStatus, useLocale } from "@/lib/locale-context";
 
 export function PlatformPage() {
   const { locale } = useLocale();
@@ -36,14 +36,14 @@ export function PlatformPage() {
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2">
             {[
-              ["Database", health.data.database],
-              ["SMS", health.data.smsMode],
-              ["Evidence storage", health.data.evidenceStorage],
-              ["Carrier", health.data.carrierIntegration],
+              [locale === "sw" ? "Hifadhidata" : "Database", health.data.database],
+              [locale === "sw" ? "Ujumbe wa SMS" : "SMS", health.data.smsMode],
+              [locale === "sw" ? "Hifadhi ya nyaraka" : "Evidence storage", health.data.evidenceStorage],
+              [locale === "sw" ? "Muunganisho wa mitandao" : "Carrier", health.data.carrierIntegration],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between rounded-lg border p-3">
                 <span className="text-sm text-muted-foreground">{label}</span>
-                <Badge variant={value === "connected" || value === "configured" ? "default" : "outline"}>{value}</Badge>
+                <Badge variant={value === "connected" || value === "configured" ? "default" : "outline"}>{labelStatus(locale, String(value))}</Badge>
               </div>
             ))}
             <div className="md:col-span-2 text-xs text-muted-foreground">
@@ -66,8 +66,8 @@ export function PlatformPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{locale === "sw" ? "Jina" : "Name"}</TableHead>
-                  <TableHead>Website</TableHead>
-                  <TableHead>Voucher</TableHead>
+                  <TableHead>{locale === "sw" ? "Tovuti" : "Website"}</TableHead>
+                  <TableHead>{locale === "sw" ? "Vocha" : "Voucher"}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -84,8 +84,8 @@ export function PlatformPage() {
                     <TableCell>
                       <Badge variant={provider.capabilities.redemption ? "default" : "outline"}>
                         {provider.capabilities.redemption
-                          ? "Available"
-                          : "Carrier integration unavailable"}
+                          ? locale === "sw" ? "Inapatikana" : "Available"
+                          : locale === "sw" ? "Muunganisho wa mtandao haupatikani" : "Carrier integration unavailable"}
                       </Badge>
                     </TableCell>
                   </TableRow>

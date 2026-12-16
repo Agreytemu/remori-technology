@@ -30,7 +30,7 @@ import {
   type MemberTransaction,
 } from "@/features/admin/api";
 import { errorMessage, isApiConfigured } from "@/lib/api";
-import { useLocale } from "@/lib/locale-context";
+import { labelRole, labelStatus, useLocale } from "@/lib/locale-context";
 
 export function GroupControlsPage() {
   const { locale } = useLocale();
@@ -89,7 +89,7 @@ export function GroupControlsPage() {
       setUserStatus(id, { status, reason, stepUpPassword: password }),
     onMutate: () => setFeedback(null),
     onSuccess: async () => {
-      setFeedback({ tone: "success", message: locale === "sw" ? "Hali ya mwanachama imesasishwa." : "Member status updated." });
+      setFeedback({ tone: "success", message: locale === "sw" ? "Hali ya mwanakikundi imesasishwa." : "Member status updated." });
       setPassword("");
       setReason("");
       await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
@@ -131,9 +131,9 @@ export function GroupControlsPage() {
     <div className="grid gap-6">
       <PageHeader
         eyebrow="VICOBA"
-        title={locale === "sw" ? "Udhibiti wa vikundi na wanachama" : "Group and member controls"}
+        title={locale === "sw" ? "Udhibiti wa vikundi na wanakikundi" : "Group and member controls"}
         description={locale === "sw"
-          ? "Simamia hali ya kikundi, misimbo, mialiko, wanachama na migogoro. Kila kitendo kinaandikwa kwenye kumbukumbu."
+          ? "Simamia hali ya kikundi, misimbo, mialiko, wanakikundi na migogoro. Kila kitendo kinaandikwa kwenye kumbukumbu."
           : "Manage group status, codes, invitations, members and disputes. Every action is recorded in the audit log."}
       />
       <TransientFeedback
@@ -153,7 +153,7 @@ export function GroupControlsPage() {
             onChange={(event) => setGroupId(event.target.value)}
           >
             <option value="">{locale === "sw" ? "— Chagua kikundi —" : "— Select a group —"}</option>
-            {groups.data?.map((group) => <option key={group.id} value={group.id}>{group.name} · {group.status}</option>)}
+            {groups.data?.map((group) => <option key={group.id} value={group.id}>{group.name} · {labelStatus(locale, group.status)}</option>)}
           </select>
         </CardContent>
       </Card>
@@ -180,7 +180,7 @@ export function GroupControlsPage() {
                     disabled={!reason.trim() || !password || statusMutation.isPending}
                     onClick={() => statusMutation.mutate(status)}
                   >
-                    {status}
+                    {labelStatus(locale, status)}
                   </Button>
                 ))}
               </div>
@@ -205,7 +205,7 @@ export function GroupControlsPage() {
                     {codes.data?.map((code) => (
                       <TableRow key={code.id}>
                         <TableCell className="font-mono font-medium">{code.code}</TableCell>
-                        <TableCell><Badge variant={code.active ? "default" : "secondary"}>{code.active ? "active" : "revoked"}</Badge></TableCell>
+                        <TableCell><Badge variant={code.active ? "default" : "secondary"}>{labelStatus(locale, code.active ? "active" : "revoked")}</Badge></TableCell>
                         <TableCell className="text-right">
                           {code.active ? <Button size="sm" variant="destructive" onClick={() => revokeGroupCode(groupId, code.id).then(refreshGroup)}>{locale === "sw" ? "Simamisha" : "Revoke"}</Button> : null}
                         </TableCell>
@@ -251,7 +251,7 @@ export function GroupControlsPage() {
           </div>
 
           <Card>
-            <CardHeader><CardTitle>{locale === "sw" ? "Wanachama wa kikundi" : "Group members"}</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{locale === "sw" ? "Wanakikundi" : "Group members"}</CardTitle></CardHeader>
             <CardContent>
               {members.isPending ? <LoadingPanel /> : null}
               {members.isError ? <ErrorPanel message={errorMessage(members.error)} onRetry={() => members.refetch()} /> : null}
@@ -278,7 +278,7 @@ export function GroupControlsPage() {
       ) : null}
 
       <Card>
-        <CardHeader><CardTitle>{locale === "sw" ? "Kusimamisha mwanachama" : "Suspend a member"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{locale === "sw" ? "Kumsimamisha mwanakikundi" : "Suspend a member"}</CardTitle></CardHeader>
         <CardContent>
           {users.isPending ? <LoadingPanel /> : null}
           <div className="grid gap-3 md:grid-cols-[1fr_auto]">
@@ -287,7 +287,7 @@ export function GroupControlsPage() {
               value={selectedUser ?? ""}
               onChange={(event) => setSelectedUser(event.target.value || null)}
             >
-              <option value="">{locale === "sw" ? "— Chagua mwanachama —" : "— Select member —"}</option>
+              <option value="">{locale === "sw" ? "— Chagua mwanakikundi —" : "— Select member —"}</option>
               {users.data?.map((user) => <option key={user.id} value={user.id}>{user.fullName} · {user.maskedPhone}</option>)}
             </select>
             <div className="flex gap-2">
@@ -314,12 +314,12 @@ export function GroupControlsPage() {
                 <TableRow key={dispute.id}>
                   <TableCell className="font-medium">{dispute.subject}</TableCell>
                   <TableCell>{dispute.groupName ?? "—"}</TableCell>
-                  <TableCell><Badge variant="outline">{dispute.status}</Badge></TableCell>
+                  <TableCell><Badge variant="outline">{labelStatus(locale, dispute.status)}</Badge></TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
-                      <Button size="sm" variant="outline" onClick={() => disputeMutation.mutate({ id: dispute.id, status: "under_review" })}>Review</Button>
-                      <Button size="sm" variant="secondary" disabled={!reason.trim()} onClick={() => disputeMutation.mutate({ id: dispute.id, status: "resolved" })}>Resolve</Button>
-                      <Button size="sm" variant="destructive" onClick={() => disputeMutation.mutate({ id: dispute.id, status: "dismissed" })}>Dismiss</Button>
+                      <Button size="sm" variant="outline" onClick={() => disputeMutation.mutate({ id: dispute.id, status: "under_review" })}>{locale === "sw" ? "Kagua" : "Review"}</Button>
+                      <Button size="sm" variant="secondary" disabled={!reason.trim()} onClick={() => disputeMutation.mutate({ id: dispute.id, status: "resolved" })}>{locale === "sw" ? "Tatua" : "Resolve"}</Button>
+                      <Button size="sm" variant="destructive" onClick={() => disputeMutation.mutate({ id: dispute.id, status: "dismissed" })}>{locale === "sw" ? "Funga" : "Dismiss"}</Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -356,19 +356,19 @@ function MemberDetailContent({
   return (
     <div className="grid max-h-[70vh] gap-4 overflow-y-auto pr-1">
       <div className="flex flex-wrap gap-2">
-        <Badge variant="outline">{locale === "sw" ? "Uthibiti" : "Verification"}: {detail.verificationStatus}</Badge>
-        <Badge variant="outline">{detail.role}</Badge>
-        <Badge variant="outline">{detail.membershipStatus}</Badge>
+        <Badge variant="outline">{locale === "sw" ? "Uthibitisho" : "Verification"}: {labelStatus(locale, detail.verificationStatus)}</Badge>
+        <Badge variant="outline">{labelRole(locale, detail.role)}</Badge>
+        <Badge variant="outline">{labelStatus(locale, detail.membershipStatus)}</Badge>
         <Badge variant="outline">{locale === "sw" ? "Hisa" : "Shares"}: {detail.totals.shares}</Badge>
         <Badge variant="outline">{locale === "sw" ? "Michango" : "Contributions"}: {detail.totals.contributions.toLocaleString()}</Badge>
         <Badge variant="outline">{locale === "sw" ? "Gawio" : "Dividends"}: {detail.totals.dividends.toLocaleString()}</Badge>
       </div>
       <div className="text-sm text-muted-foreground">
-        {detail.memberNumber ? `${locale === "sw" ? "Namba ya uanachama" : "Member number"}: ${detail.memberNumber} · ` : ""}
+        {detail.memberNumber ? `${locale === "sw" ? "Namba ya mwanakikundi" : "Member number"}: ${detail.memberNumber} · ` : ""}
         {new Date(detail.joinedAt).toLocaleDateString()}
       </div>
       <Card>
-        <CardHeader><CardTitle>{locale === "sw" ? "Miamala ya kikundi ya mwanachama" : "Member group transactions"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{locale === "sw" ? "Miamala ya kikundi ya mwanakikundi" : "Member group transactions"}</CardTitle></CardHeader>
         <CardContent>
           <Table>
             <TableHeader><TableRow><TableHead>{locale === "sw" ? "Tarehe" : "Date"}</TableHead><TableHead>{locale === "sw" ? "Muamala" : "Transaction"}</TableHead><TableHead>{locale === "sw" ? "Kiasi" : "Amount"}</TableHead><TableHead>{locale === "sw" ? "Hali" : "Status"}</TableHead></TableRow></TableHeader>
@@ -381,7 +381,7 @@ function MemberDetailContent({
                   <TableCell>{new Date(transaction.createdAt).toLocaleDateString()}</TableCell>
                   <TableCell>{transaction.label}</TableCell>
                   <TableCell>{transaction.amount.toLocaleString()}</TableCell>
-                  <TableCell><Badge variant="outline">{transaction.status}</Badge></TableCell>
+                  <TableCell><Badge variant="outline">{labelStatus(locale, transaction.status)}</Badge></TableCell>
                 </TableRow>
               ))}
             </TableBody>
