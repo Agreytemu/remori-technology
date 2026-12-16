@@ -5,6 +5,8 @@ import {
   BadgeCheck,
   ChevronsUpDown,
   CircleHelp,
+  Database,
+  FileCheck2,
   FileText,
   FolderKanban,
   Globe2,
@@ -72,9 +74,12 @@ const navigation: NavSection[] = [
   {
     group: "vicoba",
     items: [
+      { label: "groupApplications", to: "/group-applications", icon: FileCheck2 },
       { label: "review", to: "/reviews", icon: BadgeCheck },
       { label: "people", to: "/members", icon: Users },
       { label: "groups", to: "/groups", icon: ShieldCheck },
+      { label: "controls", to: "/groups/controls", icon: ShieldCheck },
+      { label: "katiba", to: "/katiba", icon: FileText },
       { label: "finance", to: "/finance", icon: Wallet },
       { label: "financeProviders", to: "/finance/providers", icon: CreditCard },
     ],
@@ -96,6 +101,7 @@ const navigation: NavSection[] = [
   {
     group: "system",
     items: [
+      { label: "database", to: "/database", icon: Database },
       { label: "audit", to: "/audit", icon: Activity },
       { label: "settings", to: "/settings", icon: Settings },
     ],
@@ -110,9 +116,13 @@ const groupLabels: Record<string, Record<Locale, string>> = {
 };
 
 const routeLabels: Record<string, string> = {
+  "group-applications": "groupApplications",
   reviews: "review",
   members: "people",
   groups: "groups",
+  controls: "controls",
+  katiba: "katiba",
+  database: "database",
   finance: "finance",
   providers: "financeProviders",
   support: "support",
@@ -125,9 +135,13 @@ const routeLabels: Record<string, string> = {
 };
 
 const itemLabels: Record<string, keyof Copy> = {
+  groupApplications: "groupApplications",
   review: "review",
   people: "people",
   groups: "groups",
+  controls: "controls",
+  katiba: "katiba",
+  database: "database",
   finance: "finance",
   financeProviders: "financeProviders",
   support: "support",

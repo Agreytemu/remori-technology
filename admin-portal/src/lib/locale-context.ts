@@ -9,6 +9,11 @@ export type Copy = {
   groups: string;
   finance: string;
   financeProviders: string;
+  groupApplications: string;
+  katiba: string;
+  database: string;
+  controls: string;
+  disputes: string;
   community: string;
   support: string;
   platform: string;

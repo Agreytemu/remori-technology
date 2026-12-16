@@ -19,6 +19,10 @@ const ProjectsPage = lazy(() => import("@/pages/projects").then((module) => ({ d
 const DocumentsPage = lazy(() => import("@/pages/documents").then((module) => ({ default: module.DocumentsPage })));
 const FinancePage = lazy(() => import("@/pages/finance").then((module) => ({ default: module.FinancePage })));
 const FinanceProvidersPage = lazy(() => import("@/pages/finance-providers").then((module) => ({ default: module.FinanceProvidersPage })));
+const GroupApplicationsPage = lazy(() => import("@/pages/group-applications").then((module) => ({ default: module.GroupApplicationsPage })));
+const KatibaPage = lazy(() => import("@/pages/katiba").then((module) => ({ default: module.KatibaPage })));
+const GroupControlsPage = lazy(() => import("@/pages/group-controls").then((module) => ({ default: module.GroupControlsPage })));
+const DatabasePage = lazy(() => import("@/pages/database").then((module) => ({ default: module.DatabasePage })));
 
 function RouteFallback() {
   const { t } = useLocale();
@@ -57,8 +61,12 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<Navigate to="/website/projects" replace />} />
         <Route path="/reviews" element={<Protected><ReviewsPage /></Protected>} />
+        <Route path="/group-applications" element={<Protected><GroupApplicationsPage /></Protected>} />
         <Route path="/members" element={<Protected><MembersPage /></Protected>} />
         <Route path="/groups" element={<Protected><GroupsPage /></Protected>} />
+        <Route path="/groups/controls" element={<Protected><GroupControlsPage /></Protected>} />
+        <Route path="/katiba" element={<Protected><KatibaPage /></Protected>} />
+        <Route path="/database" element={<Protected><DatabasePage /></Protected>} />
         <Route path="/finance" element={<Protected><FinancePage /></Protected>} />
         <Route path="/finance/providers" element={<Protected><FinanceProvidersPage /></Protected>} />
         <Route path="/support" element={<Protected><SupportPage /></Protected>} />

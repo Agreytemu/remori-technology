@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api";
+import { API_BASE_URL, apiRequest } from "@/lib/api";
 
 export type DashboardSummary = {
   pendingReviews: number;
@@ -254,4 +254,335 @@ export function getHealthDetails() {
 
 export function listProviders() {
   return apiRequest<{ providers: Provider[] }>("/providers");
+}
+
+export type GroupApplicationSummary = {
+  id: string;
+  groupName: string;
+  registrationStatus: string;
+  status: string;
+  platformActivationStatus: string;
+  adminNotes: string;
+  approvedGroupId: string | null;
+  applicantName: string;
+  applicantPhone: string;
+  documentCount: number;
+  memberCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GroupApplicationDocument = {
+  id: string;
+  kind: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  verificationStatus: string;
+  reviewerNote: string;
+  reviewedAt: string | null;
+  hasContent: boolean;
+  createdAt: string;
+};
+
+export type GroupApplicationDetail = {
+  id: string;
+  groupName: string;
+  displayName: string;
+  description: string;
+  groupType: string;
+  foundedAt: string;
+  region: string;
+  district: string;
+  ward: string;
+  village: string;
+  address: string;
+  contactPhone: string;
+  registrationStatus: string;
+  registrationNumber: string;
+  registeringAuthority: string;
+  registrationDate: string;
+  constitutionConfirmed: boolean;
+  status: string;
+  platformActivationStatus: string;
+  adminNotes: string;
+  approvedGroupId: string | null;
+  applicant: { id: string; name: string; maskedPhone: string };
+  createdAt: string;
+  updatedAt: string;
+  members: Array<{ id: string; fullName: string; phone: string; memberIdNumber: string; role: string }>;
+  documents: GroupApplicationDocument[];
+  reviews: Array<{
+    id: string;
+    decision: string;
+    internalNote: string;
+    applicantVisibleNote: string;
+    reviewer: string;
+    createdAt: string;
+  }>;
+};
+
+export type DefaultDocument = {
+  key: string;
+  title: string;
+  description: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256?: string;
+  published: boolean;
+  uploadedBy?: string;
+  createdAt?: string;
+  updatedAt: string;
+  contentUrl: string;
+};
+
+export type AdminMemberSummary = {
+  id: string;
+  fullName: string;
+  maskedPhone: string;
+  verificationStatus: string;
+  accountStatus: string;
+  role: string;
+  membershipStatus: string;
+  memberNumber: string | null;
+  profileStatus: string | null;
+  joinedAt: string;
+};
+
+export type MemberTransaction = {
+  kind: string;
+  label: string;
+  amount: number;
+  status: string;
+  createdAt: string;
+};
+
+export type AdminMemberDetail = AdminMemberSummary & {
+  totals: { shares: number; contributions: number; dividends: number };
+  loans: Array<{
+    id: string;
+    principal: number;
+    interest: number;
+    outstanding: number;
+    status: string;
+    disbursedAt: string | null;
+  }>;
+};
+
+export type GroupInvitation = {
+  id: string;
+  maxUses: number;
+  useCount: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type GroupCode = {
+  id: string;
+  code: string;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+  revokedAt: string | null;
+};
+
+export type Dispute = {
+  id: string;
+  groupId: string | null;
+  groupName: string | null;
+  complainantName: string | null;
+  subject: string;
+  description: string;
+  status: string;
+  resolutionNote: string;
+  createdAt: string;
+};
+
+export type DataTableDefinition = { key: string; table: string; label: string };
+export type DataTablePage = {
+  data: Array<Record<string, unknown>>;
+  meta: { total: number; limit: number; offset: number };
+};
+
+export function listGroupApplications(status?: string) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return apiRequest<GroupApplicationSummary[]>(`/admin/group-applications${query}`);
+}
+
+export function getGroupApplication(id: string) {
+  return apiRequest<GroupApplicationDetail>(`/admin/group-applications/${id}`);
+}
+
+export function reviewGroupApplication(
+  id: string,
+  body: {
+    decision: "under_review" | "request_changes" | "approve" | "reject";
+    internalNote: string;
+    applicantVisibleNote?: string;
+    stepUpPassword: string;
+  }
+) {
+  return apiRequest<{ id: string; status: string }>(`/admin/group-applications/${id}/review`, {
+    method: "POST",
+    body,
+  });
+}
+
+export function activateGroupApplication(id: string, stepUpPassword: string) {
+  return apiRequest<{ groupId: string; status: string }>(`/admin/group-applications/${id}/activate`, {
+    method: "POST",
+    body: { stepUpPassword },
+  });
+}
+
+export function verifyApplicationDocument(
+  applicationId: string,
+  documentId: string,
+  body: { decision: "verified" | "rejected"; note?: string; stepUpPassword: string }
+) {
+  return apiRequest<{ id: string; verificationStatus: string }>(
+    `/admin/group-applications/${applicationId}/documents/${documentId}/verify`,
+    { method: "POST", body }
+  );
+}
+
+export async function openApplicationDocument(applicationId: string, documentId: string) {
+  const blob = await apiRequest<Blob>(
+    `/admin/group-applications/${applicationId}/documents/${documentId}/content`,
+    { responseType: "blob" }
+  );
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener,noreferrer");
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function defaultDocumentContentUrl() {
+  return `${API_BASE_URL}/api/v1/documents/default-katiba/content`;
+}
+
+export function getDefaultDocument() {
+  return apiRequest<DefaultDocument | null>("/admin/documents/default-katiba");
+}
+
+export function uploadDefaultDocument(file: File, title: string, description: string) {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("title", title);
+  body.append("description", description);
+  return apiRequest<{ key: string; title: string; published: boolean }>("/admin/documents/default-katiba", {
+    method: "POST",
+    body,
+  });
+}
+
+export function setDefaultDocumentPublished(published: boolean) {
+  return apiRequest<{ published: boolean }>("/admin/documents/default-katiba/published", {
+    method: "PATCH",
+    body: { published },
+  });
+}
+
+export function listAdminGroupMembers(groupId: string) {
+  return apiRequest<AdminMemberSummary[]>(`/admin/groups/${groupId}/members`);
+}
+
+export function getAdminGroupMember(groupId: string, memberId: string) {
+  return apiRequest<{ member: AdminMemberDetail; transactions: MemberTransaction[] }>(
+    `/admin/groups/${groupId}/members/${memberId}`
+  );
+}
+
+export function listGroupInvitations(groupId: string) {
+  return apiRequest<GroupInvitation[]>(`/admin/groups/${groupId}/invitations`);
+}
+
+export function createGroupInvitation(groupId: string, body: { maxUses: number; expiresInDays: number }) {
+  return apiRequest<{ code: string; expiresAt: string; maxUses: number }>(
+    `/admin/groups/${groupId}/invitations`,
+    { method: "POST", body }
+  );
+}
+
+export function revokeGroupInvitation(groupId: string, invitationId: string) {
+  return apiRequest<{ id: string; revoked: boolean }>(
+    `/admin/groups/${groupId}/invitations/${invitationId}/revoke`,
+    { method: "POST" }
+  );
+}
+
+export function listGroupCodes(groupId: string) {
+  return apiRequest<GroupCode[]>(`/admin/groups/${groupId}/codes`);
+}
+
+export function createGroupCode(groupId: string) {
+  return apiRequest<{ id: string; code: string; createdAt: string }>(
+    `/admin/groups/${groupId}/codes`,
+    { method: "POST" }
+  );
+}
+
+export function revokeGroupCode(groupId: string, codeId: string) {
+  return apiRequest<{ id: string; active: boolean }>(
+    `/admin/groups/${groupId}/codes/${codeId}/revoke`,
+    { method: "POST" }
+  );
+}
+
+export function setGroupStatus(
+  groupId: string,
+  body: { status: "active" | "suspended" | "closed"; reason: string; stepUpPassword: string }
+) {
+  return apiRequest<{ id: string; status: string }>(`/admin/groups/${groupId}/status`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function setUserStatus(
+  userId: string,
+  body: { status: "active" | "suspended"; reason: string; stepUpPassword: string }
+) {
+  return apiRequest<{ id: string; status: string }>(`/admin/users/${userId}/status`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function listDisputes(status?: string) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return apiRequest<Dispute[]>(`/admin/disputes${query}`);
+}
+
+export function updateDispute(
+  id: string,
+  body: { status: "open" | "under_review" | "resolved" | "dismissed"; resolutionNote?: string }
+) {
+  return apiRequest<{ id: string; status: string }>(`/admin/disputes/${id}`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function listDataTableDefinitions() {
+  return apiRequest<DataTableDefinition[]>("/admin/data/tables");
+}
+
+export function readDataTable(
+  table: string,
+  options: { search?: string; limit?: number; offset?: number } = {}
+) {
+  const params = new URLSearchParams();
+  if (options.search) params.set("search", options.search);
+  if (options.limit) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return apiRequest<DataTablePage>(`/admin/data/${table}${query}`);
+}
+
+export function readDataTableRecord(table: string, id: string) {
+  return apiRequest<Record<string, unknown>>(`/admin/data/${table}/${id}`);
 }

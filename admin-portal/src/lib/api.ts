@@ -34,6 +34,7 @@ export type Page<T> = {
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   anonymous?: boolean;
+  responseType?: "json" | "blob";
 };
 
 function buildUrl(path: string): string {
@@ -84,7 +85,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError("API_NOT_CONFIGURED", "Weka VITE_API_URL kabla ya kutumia portal.", 0);
   }
 
-  const { body, anonymous, headers, ...rest } = options;
+  const { body, anonymous, headers, responseType = "json", ...rest } = options;
   const session = anonymous ? null : getSnapshot();
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 
@@ -116,6 +117,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (response.status === 204) return undefined as T;
+
+  if (responseType === "blob") {
+    if (!response.ok) {
+      const errorBody = (await response.json().catch(() => null)) as ApiErrorBody | null;
+      if (response.status === 401) notifyUnauthorized();
+      throw new ApiError(
+        errorBody?.error?.code ?? "REQUEST_FAILED",
+        errorBody?.error?.message ?? "Ombi halijakamilika. Tafadhali jaribu tena.",
+        response.status
+      );
+    }
+    return (await response.blob()) as T;
+  }
 
   let payload: unknown = null;
   try {
