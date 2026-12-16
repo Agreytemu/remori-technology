@@ -3,7 +3,12 @@ import { API_BASE_URL, apiRequest } from "@/lib/api";
 export type DashboardSummary = {
   pendingReviews: number;
   openSupportReports: number;
+  totalUsers: number;
+  activeUsers: number;
+  pendingUsers: number;
+  newUsers30Days: number;
   activeMembers: number;
+  totalGroups: number;
   activeGroups: number;
   publishedProjects: number;
   publishedDocuments: number;
@@ -51,6 +56,94 @@ export type AdminUser = {
   status: string;
   identityStatus: string;
   createdAt: string;
+};
+
+export type AdminUserDetail = {
+  user: {
+    id: string;
+    fullName: string;
+    phone: string;
+    status: string;
+    identityStatus: string;
+    phoneVerifiedAt: string | null;
+    identityVerifiedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+    lastLoginAt: string | null;
+  };
+  memberships: Array<{
+    id: string;
+    groupId: string;
+    groupName: string;
+    groupStatus: string;
+    currency: string;
+    role: string;
+    membershipStatus: string;
+    joinedAt: string;
+    memberNumber: string | null;
+    address: string | null;
+    dateOfBirth: string | null;
+    profileStatus: string | null;
+  }>;
+  financialTotals: Array<{
+    currency: string;
+    contributions: number;
+    shareCount: number;
+    shareValue: number;
+    outstandingLoans: number;
+    loanRepayments: number;
+    dividendsReceived: number;
+    memberPayouts: number;
+  }>;
+  security: {
+    activeSessionCount: number;
+    devices: Array<{
+      id: string;
+      name: string;
+      platform: string;
+      createdAt: string;
+      lastActiveAt: string;
+      revokedAt: string | null;
+      pinConfigured: boolean;
+    }>;
+  };
+};
+
+export type AdminUserFinancialRecord = {
+  id: string;
+  groupId: string | null;
+  groupName: string | null;
+  kind: string;
+  amount: number;
+  currency: string;
+  status: string;
+  reference: string | null;
+  feeAmount: number;
+  shares: number | null;
+  createdAt: string;
+};
+
+export type AdminUserActivityEvent = {
+  id: string;
+  eventType: string;
+  resourceType: string;
+  resourceId: string | null;
+  occurredAt: string;
+  actorType: string;
+  actorName: string | null;
+};
+
+export type AdminUserHistoryPage<T> = {
+  records?: T[];
+  events?: T[];
+  page: { limit: number; offset: number; hasMore: boolean; nextOffset: number | null };
+};
+
+export type AdminUserFilters = {
+  status?: string;
+  identityStatus?: string;
+  limit?: number;
+  offset?: number;
 };
 
 export type AdminGroup = {
@@ -209,9 +302,33 @@ export function updateSupportReport(id: string, body: { status?: SupportReport["
   return apiRequest<{ id: string }>(`/admin/support/reports/${id}`, { method: "PATCH", body });
 }
 
-export function listUsers(search = "") {
-  const query = search ? `?search=${encodeURIComponent(search)}` : "";
+export function listUsers(search = "", filters: AdminUserFilters = {}) {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.identityStatus) params.set("identityStatus", filters.identityStatus);
+  if (filters.limit !== undefined) params.set("limit", String(filters.limit));
+  if (filters.offset !== undefined) params.set("offset", String(filters.offset));
+  const query = params.size > 0 ? `?${params.toString()}` : "";
   return apiRequest<AdminUser[]>(`/admin/users${query}`);
+}
+
+export function getAdminUser(userId: string) {
+  return apiRequest<AdminUserDetail>(`/admin/users/${encodeURIComponent(userId)}`);
+}
+
+export function listAdminUserFinancialRecords(userId: string, limit = 25, offset = 0) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return apiRequest<AdminUserHistoryPage<AdminUserFinancialRecord>>(
+    `/admin/users/${encodeURIComponent(userId)}/financial-records?${params.toString()}`
+  );
+}
+
+export function listAdminUserActivity(userId: string, limit = 25, offset = 0) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return apiRequest<AdminUserHistoryPage<AdminUserActivityEvent>>(
+    `/admin/users/${encodeURIComponent(userId)}/activity?${params.toString()}`
+  );
 }
 
 export function listGroups() {

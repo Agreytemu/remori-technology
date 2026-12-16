@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,8 @@ import { labelRole, labelStatus, useLocale } from "@/lib/locale-context";
 export function GroupControlsPage() {
   const { locale } = useLocale();
   const queryClient = useQueryClient();
-  const [groupId, setGroupId] = useState("");
+  const [searchParams] = useSearchParams();
+  const [groupId, setGroupId] = useState(() => searchParams.get("groupId") ?? "");
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
   const [selectedMember, setSelectedMember] = useState<{ id: string; name: string } | null>(null);

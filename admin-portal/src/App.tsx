@@ -8,8 +8,10 @@ import { onUnauthorized } from "@/lib/session";
 import { useLocale } from "@/lib/locale-context";
 
 const LoginPage = lazy(() => import("@/pages/login").then((module) => ({ default: module.LoginPage })));
+const OverviewPage = lazy(() => import("@/pages/overview").then((module) => ({ default: module.OverviewPage })));
 const ReviewsPage = lazy(() => import("@/pages/reviews").then((module) => ({ default: module.ReviewsPage })));
 const MembersPage = lazy(() => import("@/pages/members").then((module) => ({ default: module.MembersPage })));
+const MemberDetailPage = lazy(() => import("@/pages/member-detail").then((module) => ({ default: module.MemberDetailPage })));
 const GroupsPage = lazy(() => import("@/pages/groups").then((module) => ({ default: module.GroupsPage })));
 const SupportPage = lazy(() => import("@/pages/support").then((module) => ({ default: module.SupportPage })));
 const AuditPage = lazy(() => import("@/pages/audit").then((module) => ({ default: module.AuditPage })));
@@ -59,10 +61,12 @@ export default function App() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<Navigate to="/website/projects" replace />} />
+        <Route path="/" element={<Navigate to="/overview" replace />} />
+        <Route path="/overview" element={<Protected><OverviewPage /></Protected>} />
         <Route path="/reviews" element={<Protected><ReviewsPage /></Protected>} />
         <Route path="/group-applications" element={<Protected><GroupApplicationsPage /></Protected>} />
         <Route path="/members" element={<Protected><MembersPage /></Protected>} />
+        <Route path="/members/:userId" element={<Protected><MemberDetailPage /></Protected>} />
         <Route path="/groups" element={<Protected><GroupsPage /></Protected>} />
         <Route path="/groups/controls" element={<Protected><GroupControlsPage /></Protected>} />
         <Route path="/katiba" element={<Protected><KatibaPage /></Protected>} />
@@ -78,7 +82,7 @@ export default function App() {
         <Route path="/website/documents" element={<Protected><DocumentsPage /></Protected>} />
         <Route
           path="*"
-          element={<Navigate to="/website/projects" replace />}
+          element={<Navigate to="/overview" replace />}
         />
       </Routes>
     </Suspense>

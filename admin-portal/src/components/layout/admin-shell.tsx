@@ -74,6 +74,7 @@ const navigation: NavSection[] = [
   {
     group: "vicoba",
     items: [
+      { label: "overview", to: "/overview", icon: Activity },
       { label: "groupApplications", to: "/group-applications", icon: FileCheck2 },
       { label: "review", to: "/reviews", icon: BadgeCheck },
       { label: "people", to: "/members", icon: Users },
@@ -116,6 +117,7 @@ const groupLabels: Record<string, Record<Locale, string>> = {
 };
 
 const routeLabels: Record<string, string> = {
+  overview: "overview",
   "group-applications": "groupApplications",
   reviews: "review",
   members: "people",
@@ -135,6 +137,7 @@ const routeLabels: Record<string, string> = {
 };
 
 const itemLabels: Record<string, keyof Copy> = {
+  overview: "overview",
   groupApplications: "groupApplications",
   review: "review",
   people: "people",
@@ -184,7 +187,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const segments = location.pathname.split("/").filter(Boolean);
   const crumbs = segments.map((segment, index) => ({
     to: `/${segments.slice(0, index + 1).join("/")}`,
-    label: translate(routeLabels[segment] ?? segment, t),
+    label: segments[index - 1] === "members"
+      ? locale === "sw" ? "Taarifa" : "Details"
+      : translate(routeLabels[segment] ?? segment, t),
   }));
   const initials = (session?.user.fullName ?? "Staff")
     .split(" ")
@@ -210,7 +215,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild tooltip={t.adminPortal}>
-                <Link to="/website/projects">
+                <Link to="/overview">
                   <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
                     V
                   </div>
