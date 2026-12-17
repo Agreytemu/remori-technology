@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,34 @@ import {
 import { errorMessage, isApiConfigured } from "@/lib/api";
 import { useLocale } from "@/lib/locale-context";
 
-const SENSITIVE_KEYS = new Set(["content", "password_hash", "password", "code_digest", "national_id_ciphertext", "api_key_encrypted", "webhook_secret_encrypted", "refresh_token_hash", "code"]);
+const SENSITIVE_KEYS = new Set([
+  "content",
+  "password_hash",
+  "password",
+  "code_digest",
+  "national_id_ciphertext",
+  "api_key_encrypted",
+  "webhook_secret_encrypted",
+  "refresh_token_hash",
+  "code",
+]);
 
 function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "boolean") return value ? "Ndiyo" : "Hapana";
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "[object]";
+    }
+  }
   return String(value);
+}
+
+function asRows(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return [];
+  return value.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object");
 }
 
 export function DatabasePage() {
@@ -31,7 +53,11 @@ export function DatabasePage() {
   const [offset, setOffset] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const tables = useQuery({ queryKey: ["admin", "data-tables"], queryFn: listDataTableDefinitions, enabled: isApiConfigured });
+  const tables = useQuery({
+    queryKey: ["admin", "data-tables"],
+    queryFn: listDataTableDefinitions,
+    enabled: isApiConfigured,
+  });
   const rows = useQuery({
     queryKey: ["admin", "data-table", table, search, offset],
     queryFn: () => readDataTable(table, { search: search || undefined, limit: 50, offset }),
@@ -43,9 +69,17 @@ export function DatabasePage() {
     enabled: Boolean(table && selectedId) && isApiConfigured,
   });
 
-  const columns = rows.data?.data.length
-    ? Object.keys(rows.data.data[0]).filter((key) => !SENSITIVE_KEYS.has(key)).slice(0, 10)
-    : [];
+  const tableRows = useMemo(() => asRows(rows.data?.data), [rows.data]);
+  const total = typeof rows.data?.meta?.total === "number" ? rows.data.meta.total : tableRows.length;
+  const columns = useMemo(() => {
+    const first = tableRows[0];
+    if (!first) return [];
+    return Object.keys(first)
+      .filter((key) => !SENSITIVE_KEYS.has(key))
+      .slice(0, 8);
+  }, [tableRows]);
+
+  const selectedTable = tables.data?.find((definition) => definition.key === table);
 
   return (
     <div className="grid gap-6">
@@ -53,56 +87,112 @@ export function DatabasePage() {
         eyebrow={locale === "sw" ? "Mfumo" : "System"}
         title={locale === "sw" ? "Rekodi za hifadhidata" : "Database records"}
         description={locale === "sw"
-          ? "Kuangalia rekodi halisi kutoka kwenye meza zilizoidhinishwa. Hakuna kuhariri bila kipengele maalum na kumbukumbu ya ukaguzi."
-          : "Inspect real records from allowlisted tables. No arbitrary edits are permitted without a dedicated audited workflow."}
+          ? "Tazama rekodi halisi kutoka kwenye meza zilizoidhinishwa. Sehemu nyeti zimefichwa na hakuna uhariri wa moja kwa moja."
+          : "Inspect real records from allowlisted tables. Sensitive fields are hidden and no direct edits are allowed."}
       />
+
       {tables.isPending ? <LoadingPanel /> : null}
       {tables.isError ? <ErrorPanel message={errorMessage(tables.error)} onRetry={() => tables.refetch()} /> : null}
+
       <Card>
-        <CardHeader><CardTitle>{locale === "sw" ? "Chagua jedwali" : "Select table"}</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-          <select
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-            value={table}
-            onChange={(event) => { setTable(event.target.value); setOffset(0); setSearch(""); }}
-          >
-            <option value="">{locale === "sw" ? "— Chagua —" : "— Select —"}</option>
-            {tables.data?.map((definition) => (
-              <option key={definition.key} value={definition.key}>{definition.label} ({definition.table})</option>
-            ))}
-          </select>
-          <Input
-            placeholder={locale === "sw" ? "Tafuta..." : "Search..."}
-            value={search}
-            onChange={(event) => { setSearch(event.target.value); setOffset(0); }}
-          />
-          <Badge variant="outline">{rows.data?.meta.total ?? 0} {locale === "sw" ? "rekodi" : "records"}</Badge>
+        <CardHeader>
+          <CardTitle>{locale === "sw" ? "Chagua jedwali" : "Select table"}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-end">
+          <label className="grid gap-1.5 text-sm">
+            <span className="text-muted-foreground">{locale === "sw" ? "Jedwali" : "Table"}</span>
+            <select
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={table}
+              onChange={(event) => {
+                setTable(event.target.value);
+                setOffset(0);
+                setSearch("");
+                setSelectedId(null);
+              }}
+            >
+              <option value="">{locale === "sw" ? "Chagua jedwali..." : "Select a table..."}</option>
+              {(tables.data ?? []).map((definition) => (
+                <option key={definition.key} value={definition.key}>
+                  {definition.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-1.5 text-sm">
+            <span className="text-muted-foreground">{locale === "sw" ? "Tafuta" : "Search"}</span>
+            <Input
+              placeholder={locale === "sw" ? "Andika neno la kutafuta..." : "Type to search..."}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setOffset(0);
+              }}
+              disabled={!table}
+            />
+          </label>
+
+          <div className="flex items-center gap-2 md:pb-1">
+            <Badge variant="outline" className="h-10 px-3">
+              {total.toLocaleString()} {locale === "sw" ? "rekodi" : "records"}
+            </Badge>
+          </div>
         </CardContent>
       </Card>
 
-      {table ? (
+      {!table ? (
+        <EmptyPanel
+          title={locale === "sw" ? "Chagua jedwali kwanza" : "Select a table first"}
+          description={locale === "sw"
+            ? "Baada ya kuchagua jedwali, rekodi zitaonekana hapa."
+            : "Records will appear here after you select a table."}
+        />
+      ) : (
         <Card>
-          <CardHeader><CardTitle>{tables.data?.find((definition) => definition.key === table)?.label ?? table}</CardTitle></CardHeader>
+          <CardHeader className="gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>{selectedTable?.label ?? table}</CardTitle>
+              {selectedTable ? <Badge variant="secondary">{selectedTable.table}</Badge> : null}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {locale === "sw"
+                ? "Bofya mstari kuona rekodi kamili. Sehemu nyeti zinafichwa."
+                : "Click a row to view the full record. Sensitive fields are masked."}
+            </p>
+          </CardHeader>
           <CardContent className="grid gap-4">
             {rows.isPending ? <LoadingPanel /> : null}
             {rows.isError ? <ErrorPanel message={errorMessage(rows.error)} onRetry={() => rows.refetch()} /> : null}
-            {rows.isSuccess && rows.data.data.length === 0 ? (
+            {rows.isSuccess && tableRows.length === 0 ? (
               <EmptyPanel title={locale === "sw" ? "Hakuna rekodi" : "No records"} />
             ) : null}
-            {rows.isSuccess && rows.data.data.length > 0 ? (
-              <div className="overflow-x-auto">
+            {rows.isSuccess && tableRows.length > 0 ? (
+              <div className="overflow-x-auto rounded-md border">
                 <Table>
-                  <TableHeader><TableRow>{columns.map((column) => <TableHead key={column}>{column}</TableHead>)}</TableRow></TableHeader>
+                  <TableHeader>
+                    <TableRow>
+                      {columns.map((column) => (
+                        <TableHead key={column} className="whitespace-nowrap">{column}</TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
                   <TableBody>
-                    {rows.data.data.map((row, index) => {
-                      const idValue = String(row.id ?? row.rowid ?? "");
+                    {tableRows.map((row, index) => {
+                      const idValue = typeof row.id === "string" ? row.id : "";
                       return (
                         <TableRow
-                          key={idValue || index}
+                          key={idValue || `${index}`}
                           className={idValue ? "cursor-pointer" : undefined}
-                          onClick={() => idValue && setSelectedId(idValue)}
+                          onClick={() => {
+                            if (idValue) setSelectedId(idValue);
+                          }}
                         >
-                          {columns.map((column) => <TableCell key={column} className="max-w-64 truncate">{displayValue(row[column])}</TableCell>)}
+                          {columns.map((column) => (
+                            <TableCell key={column} className="max-w-[260px] truncate whitespace-nowrap">
+                              {displayValue(row[column])}
+                            </TableCell>
+                          ))}
                         </TableRow>
                       );
                     })}
@@ -110,15 +200,23 @@ export function DatabasePage() {
                 </Table>
               </div>
             ) : null}
-            <div className="flex items-center justify-between">
-              <Button variant="outline" size="sm" disabled={offset === 0} onClick={() => setOffset((value) => Math.max(0, value - 50))}>
-                {locale === "sw" ? "Nyuma" : "Previous"}
-              </Button>
-              <span className="text-sm text-muted-foreground">{offset + 1}–{Math.min(offset + 50, rows.data?.meta.total ?? 0)}</span>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!rows.data || offset + 50 >= rows.data.meta.total}
+                disabled={offset === 0 || rows.isFetching}
+                onClick={() => setOffset((value) => Math.max(0, value - 50))}
+              >
+                {locale === "sw" ? "Nyuma" : "Previous"}
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                {total === 0 ? 0 : offset + 1}–{Math.min(offset + tableRows.length, total)} / {total}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={rows.isFetching || offset + 50 >= total}
                 onClick={() => setOffset((value) => value + 50)}
               >
                 {locale === "sw" ? "Mbele" : "Next"}
@@ -126,24 +224,32 @@ export function DatabasePage() {
             </div>
           </CardContent>
         </Card>
-      ) : null}
+      )}
 
       <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open && setSelectedId(null)}>
         <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>{locale === "sw" ? "Rekodi" : "Record"}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{locale === "sw" ? "Rekodi" : "Record"}</DialogTitle>
+          </DialogHeader>
           {record.isPending ? <LoadingPanel /> : null}
           {record.isError ? <ErrorPanel message={errorMessage(record.error)} /> : null}
-          {record.data ? (
-            <div className="grid max-h-[65vh] gap-2 overflow-y-auto text-sm">
-              {Object.entries(record.data).map(([key, value]) => (
-                <div key={key} className="grid grid-cols-[minmax(120px,1fr)_3fr] gap-3 border-b py-2">
+          {record.data && typeof record.data === "object" ? (
+            <div className="grid max-h-[65vh] gap-2 overflow-y-auto pr-1 text-sm">
+              {Object.entries(record.data as Record<string, unknown>).map(([key, value]) => (
+                <div key={key} className="grid grid-cols-[minmax(120px,220px)_minmax(0,1fr)] gap-3 border-b py-2 last:border-b-0">
                   <span className="font-medium text-muted-foreground">{key}</span>
-                  <span className="break-all">{SENSITIVE_KEYS.has(key) ? "••••" : displayValue(value)}</span>
+                  <span className="break-words whitespace-pre-wrap">
+                    {SENSITIVE_KEYS.has(key) ? "••••••" : displayValue(value)}
+                  </span>
                 </div>
               ))}
             </div>
           ) : null}
-          <DialogFooter><Button variant="outline" onClick={() => setSelectedId(null)}>{locale === "sw" ? "Funga" : "Close"}</Button></DialogFooter>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedId(null)}>
+              {locale === "sw" ? "Funga" : "Close"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

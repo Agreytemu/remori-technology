@@ -3,7 +3,9 @@ import { apiErrorMessage, safeErrorMessage } from "./api-errors";
 
 const rawBaseUrl = import.meta.env.VITE_API_URL as string | undefined;
 export const API_BASE_URL = (rawBaseUrl ?? "").trim().replace(/\/+$/, "");
-export const isApiConfigured = API_BASE_URL.length > 0;
+const isLocalDevelopment = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(API_BASE_URL);
+const isSecureUrl = /^https:\/\//i.test(API_BASE_URL);
+export const isApiConfigured = API_BASE_URL.length > 0 && (isSecureUrl || isLocalDevelopment);
 
 type ApiErrorBody = {
   error?: {
