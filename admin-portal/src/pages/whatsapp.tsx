@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Phone, QrCode, RefreshCw, Unplug } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  LoaderCircle,
+  MessageCircle,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Unplug,
+} from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +56,18 @@ const statusTone: Record<WhatsappConnectionStatus, "default" | "secondary" | "de
   logged_out: "destructive",
   error: "destructive",
   waiting_for_lock: "secondary",
+};
+
+const messageKindLabels: Record<string, { sw: string; en: string }> = {
+  announcement: { sw: "Tangazo", en: "Announcement" },
+  contribution: { sw: "Mchango", en: "Contribution" },
+  loan: { sw: "Mkopo", en: "Loan" },
+  otp: { sw: "Msimbo wa usalama", en: "Security code" },
+  repayment: { sw: "Marejesho", en: "Repayment" },
+  shares: { sw: "Hisa", en: "Shares" },
+  text: { sw: "Ujumbe", en: "Message" },
+  transaction: { sw: "Muamala", en: "Transaction" },
+  withdrawal: { sw: "Kutoa fedha", en: "Withdrawal" },
 };
 
 export function WhatsappPage() {
@@ -142,15 +164,28 @@ export function WhatsappPage() {
     start.error ?? reconnect.error ?? disconnect.error ?? logout.error ?? send.error;
   const busy =
     start.isPending || reconnect.isPending || disconnect.isPending || logout.isPending;
+  const isConnected = status.data?.status === "connected";
+  const isConnecting =
+    status.data?.status === "connecting" || status.data?.status === "reconnecting";
+  const ConnectionIcon = isConnected
+    ? CheckCircle2
+    : isConnecting
+      ? LoaderCircle
+      : CircleAlert;
+  const connectionLabel = status.data
+    ? labelStatus(locale, status.data.status)
+    : status.isError
+      ? (sw ? "Huduma haipatikani" : "Service unavailable")
+      : (sw ? "Inakagua..." : "Checking...");
 
   return (
     <div className="grid gap-6">
       <PageHeader
-        eyebrow={sw ? "USIMAMIZI · WHATSAPP" : "OPERATIONS · WHATSAPP"}
-        title={sw ? "Muunganisho wa WhatsApp" : "WhatsApp connection"}
+        eyebrow={sw ? "KITUO CHA MAWASILIANO" : "COMMUNICATIONS CENTER"}
+        title="WhatsApp Business"
         description={sw
-          ? "Unganisha WhatsApp ya VICOBA kwa kukagua msimbo wa QR na simu ya msimamizi."
-          : "Connect the VICOBA WhatsApp account by scanning the QR code with an administrator phone."}
+          ? "Simamia akaunti rasmi, arifa za wanachama na ujumbe wa VICOBA sehemu moja."
+          : "Manage the official account, member notifications, and VICOBA messages in one place."}
         action={
           <Button variant="outline" size="sm" onClick={() => void refreshWhatsapp()}>
             <RefreshCw className="size-4" />
@@ -158,6 +193,55 @@ export function WhatsappPage() {
           </Button>
         }
       />
+
+      <Card className="overflow-hidden border-emerald-700/20 bg-gradient-to-br from-emerald-600 via-green-600 to-emerald-700 text-white shadow-lg shadow-emerald-950/10">
+        <CardContent className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20">
+              <MessageCircle className="size-8" />
+            </div>
+            <div className="grid gap-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
+                VICOBA KIDIGITALI · OFFICIAL ACCOUNT
+              </p>
+              <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+                {sw ? "Kituo rasmi cha WhatsApp" : "Official WhatsApp channel"}
+              </h2>
+              <p className="max-w-2xl text-sm leading-relaxed text-white/80">
+                {sw
+                  ? "Tuma OTP salama na taarifa za michango, hisa na huduma moja kwa moja kwa wanachama."
+                  : "Send secure verification codes and contribution, share, and service updates to members."}
+              </p>
+            </div>
+          </div>
+          <div
+            className={`inline-flex w-fit items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm font-semibold ${
+              isConnected ? "bg-white/20" : "bg-black/10"
+            }`}
+          >
+            <ConnectionIcon className={`size-4 ${isConnecting ? "animate-spin" : ""}`} />
+            {connectionLabel}
+          </div>
+          <div className="grid gap-3 border-t border-white/20 pt-5 sm:grid-cols-3 lg:col-span-2">
+            <div className="grid gap-1">
+              <span className="text-xs text-white/70">{sw ? "Namba iliyounganishwa" : "Connected number"}</span>
+              <span className="text-sm font-semibold">{status.data?.connectedPhone ?? "—"}</span>
+            </div>
+            <div className="grid gap-1">
+              <span className="text-xs text-white/70">{sw ? "Kikao kilichohifadhiwa" : "Saved session"}</span>
+              <span className="text-sm font-semibold">
+                {status.data?.hasCredentials ? (sw ? "Ndiyo" : "Available") : (sw ? "Bado" : "Not linked")}
+              </span>
+            </div>
+            <div className="grid gap-1">
+              <span className="text-xs text-white/70">{sw ? "Muunganisho wa mwisho" : "Last connected"}</span>
+              <span className="text-sm font-semibold">
+                {status.data?.lastConnectedAt ? formatDateTime(status.data.lastConnectedAt) : "—"}
+              </span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {status.isPending ? <LoadingPanel /> : null}
       {status.isError ? <ErrorPanel message={errorMessage(status.error)} onRetry={() => status.refetch()} /> : null}
@@ -171,67 +255,97 @@ export function WhatsappPage() {
       ) : null}
 
       {status.data ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <Card>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.72fr)]">
+          <Card className="overflow-hidden">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <QrCode className="size-5" />
-                {status.data.status === "connected"
-                  ? (sw ? "WhatsApp imeunganishwa" : "WhatsApp connected")
-                  : (sw ? "Unganisha kwa QR" : "Connect with QR")}
+              <CardTitle className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                  <QrCode className="size-5" />
+                </span>
+                <span>{sw ? "Unganisha kifaa" : "Link a device"}</span>
               </CardTitle>
               <CardDescription>
-                {status.data.status === "connected"
-                  ? (sw
-                    ? "Kikao kimeunganishwa na kinahifadhiwa kwenye hifadhidata."
-                    : "The session is connected and stored in PostgreSQL.")
-                  : status.data.status === "disconnected"
-                    ? (sw
-                      ? "WhatsApp haijaunganishwa bado. Bonyeza Unganisha WhatsApp; QR itaonekana kisha uskanie kwa simu."
-                      : "WhatsApp is not connected yet. Click Connect WhatsApp; then scan the QR code with your phone.")
-                    : (sw
-                    ? "Fungua WhatsApp, nenda Linked Devices, kisha skani msimbo hapa."
-                    : "Open WhatsApp, go to Linked Devices, and scan the code here.")}
+                {sw
+                  ? "Unganisha simu ya akaunti rasmi kwa kuskani msimbo wa QR."
+                  : "Connect the official account phone by scanning its QR code."}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {status.data.status === "connected" ? (
-                <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-lg border p-6 text-center">
-                  <Phone className="size-10 text-muted-foreground" />
-                  <p className="font-medium">{status.data.connectedPhone ?? (sw ? "Namba haijapatikana" : "Phone not available")}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {sw ? "Muunganisho wa mwisho" : "Last connected"}:{" "}
-                    {status.data.lastConnectedAt ? formatDateTime(status.data.lastConnectedAt) : "—"}
+                <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-6 text-center">
+                  <span className="flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="size-8" />
+                  </span>
+                  <div className="grid gap-1">
+                    <p className="text-lg font-semibold">
+                      {sw ? "Akaunti iko tayari" : "Account is ready"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {status.data.connectedPhone ?? (sw ? "Namba haijapatikana" : "Phone not available")}
+                    </p>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    <ShieldCheck className="mr-1 inline size-3.5" />
+                    {sw ? "Kikao kimehifadhiwa kwa usalama." : "Session is securely saved."}
                   </p>
                 </div>
               ) : status.data.status === "disconnected" ? (
-                <EmptyPanel
-                  title={status.data.hasCredentials
-                    ? (sw ? "Kikao kinasubiri kuunganishwa" : "Saved session is waiting to connect")
-                    : (sw ? "WhatsApp haijaunganishwa" : "WhatsApp is not linked")}
-                  description={status.data.hasCredentials
-                    ? (sw
-                      ? "Bonyeza Unganisha WhatsApp; huduma itajaribu kutumia kikao kilichohifadhiwa."
-                      : "Click Connect WhatsApp; the service will try to restore the saved session.")
-                    : (sw
-                      ? "Bonyeza Unganisha WhatsApp ili kupata QR mpya."
-                      : "Click Connect WhatsApp to generate a QR code.")}
-                />
+                <div className="grid min-h-72 content-center justify-items-center gap-5 rounded-2xl border border-dashed bg-muted/30 p-6 text-center">
+                  <span className="flex size-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                    <Smartphone className="size-8" />
+                  </span>
+                  <div className="grid max-w-lg gap-2">
+                    <h3 className="text-lg font-semibold">
+                      {status.data.hasCredentials
+                        ? (sw ? "Rejesha akaunti yako" : "Restore your account")
+                        : (sw ? "Unganisha WhatsApp yako" : "Connect your WhatsApp")}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {status.data.hasCredentials
+                        ? (sw
+                          ? "Kikao salama kipo. Bonyeza Anzisha muunganisho ili kukirejesha."
+                          : "A saved session is available. Start the connection to restore it.")
+                        : (sw
+                          ? "Anzisha muunganisho, kisha skani QR kwa simu yenye akaunti rasmi."
+                          : "Start the connection, then scan the QR code with the phone that owns the account.")}
+                    </p>
+                  </div>
+                  <div className="grid w-full max-w-xl gap-3 text-left sm:grid-cols-3">
+                    {[
+                      sw ? "Fungua WhatsApp" : "Open WhatsApp",
+                      sw ? "Vifaa vilivyounganishwa" : "Linked devices",
+                      sw ? "Unganisha kifaa" : "Link a device",
+                    ].map((step, index) => (
+                      <div className="flex items-center gap-2 rounded-xl border bg-background p-3 text-xs" key={step}>
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 font-semibold text-emerald-700 dark:text-emerald-300">
+                          {index + 1}
+                        </span>
+                        <span>{step}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               ) : qr.fetchStatus === "fetching" ? (
-                <LoadingPanel />
+                <div className="grid min-h-72 place-content-center justify-items-center gap-3 rounded-2xl border bg-muted/20 p-6 text-center">
+                  <LoaderCircle className="size-8 animate-spin text-emerald-600" />
+                  <p className="font-medium">{sw ? "Inatafuta msimbo salama..." : "Preparing a secure QR code..."}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {sw ? "Subiri kidogo, kisha skani kwa simu." : "This may take a moment. Scan it with your phone when it appears."}
+                  </p>
+                </div>
               ) : qr.isError ? (
                 <EmptyPanel
-                  title={sw ? "Msimbo wa QR bado haupo" : "QR code is not available"}
+                  title={sw ? "Msimbo wa QR haujapatikana" : "QR code is not available"}
                   description={sw
-                    ? "Anzisha muunganisho; msimbo utatengenezwa na WhatsApp service."
-                    : "Start the connection; WhatsApp service will generate a fresh code."}
+                    ? "Jaribu kuanzisha muunganisho tena. Ikiendelea, kagua hali ya WhatsApp service."
+                    : "Try starting the connection again. If this continues, check the WhatsApp service status."}
                 />
               ) : qr.data ? (
                 <div className="grid justify-items-center gap-3">
                   <img
                     src={qr.data.dataUrl}
                     alt={sw ? "Msimbo wa QR wa WhatsApp" : "WhatsApp QR code"}
-                    className="size-72 max-w-full rounded-lg border bg-white p-3"
+                    className="size-72 max-w-full rounded-2xl border bg-white p-3 shadow-sm"
                   />
                   <p className="text-xs text-muted-foreground">
                     {sw ? "Unamalizika" : "Expires"}: {formatDateTime(qr.data.expiresAt)}
@@ -244,13 +358,26 @@ export function WhatsappPage() {
                     {sw ? "Onyesha msimbo mpya" : "Refresh QR"}
                   </Button>
                 </div>
-              ) : null}
+              ) : (
+                <EmptyPanel
+                  title={labelStatus(locale, status.data.status)}
+                  description={sw
+                    ? "Angalia hali ya muunganisho au jaribu tena baada ya muda mfupi."
+                    : "Check the connection status or try again in a moment."}
+                />
+              )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>{sw ? "Hali" : "Status"}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="size-5 text-emerald-600" />
+                {sw ? "Hali ya akaunti" : "Account health"}
+              </CardTitle>
+              <CardDescription>
+                {sw ? "Hali ya moja kwa moja ya akaunti na kikao." : "Live connection and session details."}
+              </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="flex items-center justify-between gap-3">
@@ -260,8 +387,20 @@ export function WhatsappPage() {
                 </Badge>
               </div>
               <div className="grid gap-1 text-sm">
-                <span className="text-muted-foreground">{sw ? "Namba" : "Phone"}</span>
+                <span className="text-muted-foreground">{sw ? "Namba ya akaunti" : "Account number"}</span>
                 <span>{status.data.connectedPhone ?? "—"}</span>
+              </div>
+              <div className="grid gap-1 text-sm">
+                <span className="text-muted-foreground">{sw ? "Kikao salama" : "Saved session"}</span>
+                <span>
+                  {status.data.hasCredentials
+                    ? (sw ? "Kimehifadhiwa" : "Available")
+                    : (sw ? "Hakijahifadhiwa" : "Not available")}
+                </span>
+              </div>
+              <div className="grid gap-1 text-sm">
+                <span className="text-muted-foreground">{sw ? "Majaribio ya kuunganisha" : "Reconnect attempts"}</span>
+                <span>{status.data.retryCount}</span>
               </div>
               <div className="grid gap-1 text-sm">
                 <span className="text-muted-foreground">{sw ? "Mara ya mwisho kutenganishwa" : "Last disconnected"}</span>
@@ -448,9 +587,19 @@ export function WhatsappPage() {
                   {history.data.map((message) => (
                     <TableRow key={message.id}>
                       <TableCell>{message.phone}</TableCell>
-                      <TableCell>{message.kind}</TableCell>
                       <TableCell>
-                        <Badge variant={message.status === "sent" ? "default" : "outline"}>
+                        {messageKindLabels[message.kind]?.[locale] ?? message.kind}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            message.status === "sent"
+                              ? "default"
+                              : message.status === "failed"
+                                ? "destructive"
+                                : "secondary"
+                          }
+                        >
                           {labelStatus(locale, message.status)}
                         </Badge>
                       </TableCell>
