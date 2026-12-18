@@ -16,6 +16,7 @@ Phase 0/1 foundation:
 - Remori website projects/documents list (including drafts), create, edit, publish/unpublish and delete using the admin API.
 - Routes are lazy-loaded so the CMS/form code is not in the initial bundle.
 - Other modules show explicit "not connected" states until their admin APIs exist.
+- WhatsApp operations: `/whatsapp` provides connection status, QR pairing, reconnect/disconnect/logout controls, manual message queueing and message history through authenticated admin APIs.
 
 ## Setup
 

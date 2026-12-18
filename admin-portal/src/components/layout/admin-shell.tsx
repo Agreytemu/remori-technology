@@ -13,6 +13,7 @@ import {
   CreditCard,
   LogOut,
   Moon,
+  MessageCircle,
   Search,
   Settings,
   ShieldCheck,
@@ -90,6 +91,7 @@ const navigation: NavSection[] = [
     items: [
       { label: "support", to: "/support", icon: CircleHelp },
       { label: "platform", to: "/platform", icon: Settings },
+      { label: "whatsapp", to: "/whatsapp", icon: MessageCircle },
     ],
   },
   {
@@ -129,6 +131,7 @@ const routeLabels: Record<string, string> = {
   providers: "financeProviders",
   support: "support",
   platform: "platform",
+  whatsapp: "whatsapp",
   website: "website",
   projects: "projects",
   documents: "documents",
@@ -149,6 +152,7 @@ const itemLabels: Record<string, keyof Copy> = {
   financeProviders: "financeProviders",
   support: "support",
   platform: "platform",
+  whatsapp: "whatsapp",
   projects: "projects",
   documents: "documents",
   audit: "audit",

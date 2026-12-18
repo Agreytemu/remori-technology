@@ -25,6 +25,7 @@ const GroupApplicationsPage = lazy(() => import("@/pages/group-applications").th
 const KatibaPage = lazy(() => import("@/pages/katiba").then((module) => ({ default: module.KatibaPage })));
 const GroupControlsPage = lazy(() => import("@/pages/group-controls").then((module) => ({ default: module.GroupControlsPage })));
 const DatabasePage = lazy(() => import("@/pages/database").then((module) => ({ default: module.DatabasePage })));
+const WhatsappPage = lazy(() => import("@/pages/whatsapp").then((module) => ({ default: module.WhatsappPage })));
 
 function RouteFallback() {
   const { t } = useLocale();
@@ -75,6 +76,7 @@ export default function App() {
         <Route path="/finance/providers" element={<Protected><FinanceProvidersPage /></Protected>} />
         <Route path="/support" element={<Protected><SupportPage /></Protected>} />
         <Route path="/platform" element={<Protected><PlatformPage /></Protected>} />
+        <Route path="/whatsapp" element={<Protected><WhatsappPage /></Protected>} />
         <Route path="/audit" element={<Protected><AuditPage /></Protected>} />
         <Route path="/settings" element={<Protected><SettingsPage /></Protected>} />
         <Route path="/website" element={<Navigate to="/website/projects" replace />} />

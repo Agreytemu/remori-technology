@@ -175,6 +175,50 @@ export type HealthDetails = {
   checkedAt: string;
 };
 
+export type WhatsappConnectionStatus =
+  | "disconnected"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "logged_out"
+  | "error"
+  | "waiting_for_lock";
+
+export type WhatsappConnectionState = {
+  accountId: string;
+  desiredState: "connected" | "disconnected";
+  status: WhatsappConnectionStatus;
+  connectedPhone: string | null;
+  connectedJid: string | null;
+  lastConnectedAt: string | null;
+  lastDisconnectedAt: string | null;
+  qrExpiresAt: string | null;
+  retryCount: number;
+  lastErrorCode: string | null;
+  hasCredentials: boolean;
+  lockOwner: string | null;
+};
+
+export type WhatsappQr = {
+  dataUrl: string;
+  expiresAt: string;
+};
+
+export type WhatsappMessageHistory = {
+  id: string;
+  idempotencyKey: string;
+  phone: string;
+  kind: string;
+  status: string;
+  attempts: number;
+  waMessageId: string | null;
+  lastErrorCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sentAt: string | null;
+  metadata: Record<string, unknown>;
+};
+
 export type Provider = {
   id: string;
   name: string;
@@ -367,6 +411,54 @@ export function listAuditEvents() {
 
 export function getHealthDetails() {
   return apiRequest<HealthDetails>("/admin/health/details");
+}
+
+export function getWhatsappStatus() {
+  return apiRequest<WhatsappConnectionState>("/admin/whatsapp/status");
+}
+
+export function startWhatsapp() {
+  return apiRequest<WhatsappConnectionState>("/admin/whatsapp/start", {
+    method: "POST",
+  });
+}
+
+export function getWhatsappQr() {
+  return apiRequest<WhatsappQr>("/admin/whatsapp/qr");
+}
+
+export function disconnectWhatsapp() {
+  return apiRequest<WhatsappConnectionState>("/admin/whatsapp/disconnect", {
+    method: "POST",
+  });
+}
+
+export function logoutWhatsapp() {
+  return apiRequest<WhatsappConnectionState>("/admin/whatsapp/logout", {
+    method: "POST",
+  });
+}
+
+export function reconnectWhatsapp() {
+  return apiRequest<WhatsappConnectionState>("/admin/whatsapp/reconnect", {
+    method: "POST",
+  });
+}
+
+export function sendWhatsappMessage(input: {
+  phone: string;
+  kind: "text" | "transaction" | "announcement" | "contribution" | "shares" | "loan" | "repayment" | "withdrawal";
+  fields: { body?: string; title?: string; amount?: number; currency?: string; reference?: string; groupName?: string; status?: string };
+  idempotencyKey: string;
+}) {
+  return apiRequest<{ id: string; status: string; duplicate: boolean }>(
+    "/admin/whatsapp/messages",
+    { method: "POST", body: input }
+  );
+}
+
+export function getWhatsappMessageHistory(limit = 50) {
+  return apiRequest<WhatsappMessageHistory[]>(`/admin/whatsapp/messages?limit=${limit}`);
 }
 
 export function listProviders() {

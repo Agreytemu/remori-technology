@@ -17,6 +17,7 @@ export type Copy = {
   community: string;
   support: string;
   platform: string;
+  whatsapp: string;
   website: string;
   projects: string;
   documents: string;
@@ -92,12 +93,16 @@ const statusLabels: Record<string, Record<Locale, string>> = {
   completed: { sw: "Imekamilika", en: "Completed" },
   credited: { sw: "Imewekwa kwenye akaunti", en: "Credited" },
   connected: { sw: "Imeunganishwa", en: "Connected" },
+  connecting: { sw: "Inaunganisha", en: "Connecting" },
   configured: { sw: "Imewekwa", en: "Configured" },
   created: { sw: "Imeundwa", en: "Created" },
   dismissed: { sw: "Imetupiliwa mbali", en: "Dismissed" },
   disabled: { sw: "Imezimwa", en: "Disabled" },
   deletion_pending: { sw: "Inasubiri kufutwa", en: "Deletion pending" },
   disconnected: { sw: "Haijaunganishwa", en: "Disconnected" },
+  logged_out: { sw: "Umeondoka WhatsApp", en: "Logged out" },
+  reconnecting: { sw: "Inaunganisha upya", en: "Reconnecting" },
+  waiting_for_lock: { sw: "Inasubiri muunganisho", en: "Waiting for lock" },
   disbursed: { sw: "Imetolewa", en: "Disbursed" },
   draft: { sw: "Rasimu", en: "Draft" },
   enabled: { sw: "Imewashwa", en: "Enabled" },
