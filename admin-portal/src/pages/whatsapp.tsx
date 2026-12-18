@@ -177,6 +177,24 @@ export function WhatsappPage() {
     : status.isError
       ? (sw ? "Huduma haipatikani" : "Service unavailable")
       : (sw ? "Inakagua..." : "Checking...");
+  const reconnectNotice =
+    status.data?.status === "logged_out" || status.data?.lastErrorCode === "401"
+      ? (sw
+        ? "Kikao kimekataliwa. Chagua “Ondoa kikao”, kisha unganisha tena na skani QR mpya."
+        : "The session was logged out. Choose “Log out”, then connect again and scan a fresh QR code.")
+      : status.data?.status === "waiting_for_lock"
+        ? (sw
+          ? "WhatsApp inasubiri nafasi ya muunganisho. Huduma itajaribu tena yenyewe."
+          : "WhatsApp is waiting for the connection lock. The service will retry automatically.")
+        : status.data?.status === "reconnecting"
+          ? (sw
+            ? "Muunganisho umekatika; huduma inajaribu tena. Ikifika kikomo, itaanzisha socket upya na kuendelea."
+            : "The connection dropped; the service is retrying. After its retry limit, it restarts the socket and keeps trying.")
+          : status.data?.status === "error"
+            ? (sw
+              ? "WhatsApp imesimamisha kuunganisha tena. Kagua akaunti; huenda ukahitaji kuondoa kikao na kuskani QR mpya."
+              : "WhatsApp stopped reconnecting. Check the account; you may need to log out and scan a fresh QR code.")
+            : null;
 
   return (
     <div className="grid gap-6">
@@ -240,6 +258,37 @@ export function WhatsappPage() {
               </span>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-emerald-500/20">
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-3">
+            <MessageCircle className="size-5 text-emerald-600" />
+            {sw ? "Msaidizi wa huduma kwa wateja" : "Customer support assistant"}
+            <Badge variant={isConnected ? "default" : "secondary"}>
+              {isConnected
+                ? (sw ? "Inatumika" : "Active")
+                : (sw ? "Inasubiri muunganisho" : "Waiting for connection")}
+            </Badge>
+          </CardTitle>
+          <CardDescription>
+            {sw
+              ? "Hujibu ujumbe wa moja kwa moja kwa Kiswahili au Kiingereza kuhusu michango, hisa, mikopo, akaunti na msaada wa kikundi."
+              : "Automatically answers direct messages in Swahili or English about contributions, shares, loans, accounts, and group support."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+          <p>
+            {sw
+              ? "Tumia MENU kuona machaguo. Bot haitumii AI ya nje, haisomi ujumbe wa vikundi, wala haihifadhi maudhui ya ujumbe."
+              : "Reply MENU to see options. The bot uses no external AI, does not read group messages, and does not store message content."}
+          </p>
+          <p>
+            {sw
+              ? "Maamuzi ya akaunti, mikopo na kanuni za kikundi huelekezwa kwa msimamizi; bot haiidhinishi maombi."
+              : "Account decisions, loans, and group rules are referred to an administrator; the bot cannot approve requests."}
+          </p>
         </CardContent>
       </Card>
 
@@ -386,6 +435,15 @@ export function WhatsappPage() {
                   {labelStatus(locale, status.data.status)}
                 </Badge>
               </div>
+              {reconnectNotice ? (
+                <div
+                  className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
+                  role="status"
+                >
+                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                  <p className="leading-relaxed">{reconnectNotice}</p>
+                </div>
+              ) : null}
               <div className="grid gap-1 text-sm">
                 <span className="text-muted-foreground">{sw ? "Namba ya akaunti" : "Account number"}</span>
                 <span>{status.data.connectedPhone ?? "—"}</span>
