@@ -148,10 +148,22 @@ export function WhatsappPage() {
   });
 
   const logout = useMutation({
-    mutationFn: logoutWhatsapp,
+    mutationFn: async () => {
+      await logoutWhatsapp();
+      return startWhatsapp();
+    },
     onSuccess: async () => {
-      setActionMessage(sw ? "WhatsApp imeondoa kikao kilichohifadhiwa." : "WhatsApp session logged out.");
-      await refreshWhatsapp();
+      setActionMessage(
+        sw
+          ? "Kikao kimeondolewa; QR mpya inaandaliwa. Skani msimbo utakapoonekana."
+          : "Session removed; a new QR code is being prepared. Scan it when it appears."
+      );
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "status"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "qr"] }),
+      ]);
     },
   });
 
@@ -596,8 +608,8 @@ export function WhatsappPage() {
                       <AlertDialogTitle>{sw ? "Ondoa kikao cha WhatsApp?" : "Log out WhatsApp?"}</AlertDialogTitle>
                       <AlertDialogDescription>
                         {sw
-                          ? "Kitendo hiki kitabatilisha kikao kilichohifadhiwa na kuhitaji QR mpya."
-                          : "This permanently invalidates the saved session and requires a new QR scan."}
+                          ? "Kikao kilichohifadhiwa kitafutwa na QR mpya itaanzishwa ili uunganishe tena."
+                          : "The saved session will be removed and a fresh QR pairing will start immediately."}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
