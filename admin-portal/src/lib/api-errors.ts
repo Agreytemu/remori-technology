@@ -21,6 +21,18 @@ const messages: Record<string, Record<Locale, string>> = {
   PROVIDER_UPDATE_FAILED: { sw: "Mtoa huduma hakuweza kusasishwa. Jaribu tena.", en: "The provider could not be updated. Try again." },
   REQUEST_FAILED: { sw: "Ombi halijakamilika. Tafadhali jaribu tena.", en: "The request could not be completed. Please try again." },
   STEP_UP_FAILED: { sw: "Nenosiri la uthibitisho si sahihi.", en: "The confirmation password is incorrect." },
+  WHATSAPP_NOT_CONFIGURED: {
+    sw: "WhatsApp haijawekwa kwenye backend. Kagua WHATSAPP_SERVICE_URL na WHATSAPP_SERVICE_TOKEN.",
+    en: "WhatsApp is not configured in the backend. Check WHATSAPP_SERVICE_URL and WHATSAPP_SERVICE_TOKEN.",
+  },
+  SERVICE_UNAUTHORIZED: {
+    sw: "Token ya backend na WhatsApp service hazilingani. Weka token ileile kwenye Render na Railway.",
+    en: "The backend and WhatsApp service tokens do not match. Set the same token in Render and Railway.",
+  },
+  WHATSAPP_UNAVAILABLE: {
+    sw: "Backend haiwezi kufikia WhatsApp service. Kwa backend ya Render, tumia public HTTPS Railway domain, siyo railway.internal.",
+    en: "The backend cannot reach WhatsApp. For a Render backend, use the public HTTPS Railway domain, not railway.internal.",
+  },
   VALIDATION_ERROR: { sw: "Kagua taarifa ulizoingiza.", en: "Check the information you entered." },
 };
 

@@ -64,13 +64,12 @@ export function WhatsappPage() {
     refetchInterval: 5_000,
   });
 
+  const shouldPollQr =
+    status.data?.status === "connecting" || status.data?.status === "reconnecting";
   const qr = useQuery({
     queryKey: ["admin", "whatsapp", "qr"],
     queryFn: getWhatsappQr,
-    enabled:
-      isApiConfigured &&
-      Boolean(status.data) &&
-      ["connecting", "reconnecting", "disconnected"].includes(status.data?.status ?? ""),
+    enabled: isApiConfigured && shouldPollQr,
     refetchInterval: 10_000,
     retry: false,
   });
@@ -186,7 +185,11 @@ export function WhatsappPage() {
                   ? (sw
                     ? "Kikao kimeunganishwa na kinahifadhiwa kwenye hifadhidata."
                     : "The session is connected and stored in PostgreSQL.")
-                  : (sw
+                  : status.data.status === "disconnected"
+                    ? (sw
+                      ? "WhatsApp haijaunganishwa bado. Bonyeza Unganisha WhatsApp; QR itaonekana kisha uskanie kwa simu."
+                      : "WhatsApp is not connected yet. Click Connect WhatsApp; then scan the QR code with your phone.")
+                    : (sw
                     ? "Fungua WhatsApp, nenda Linked Devices, kisha skani msimbo hapa."
                     : "Open WhatsApp, go to Linked Devices, and scan the code here.")}
               </CardDescription>
@@ -201,7 +204,20 @@ export function WhatsappPage() {
                     {status.data.lastConnectedAt ? formatDateTime(status.data.lastConnectedAt) : "—"}
                   </p>
                 </div>
-              ) : qr.isPending ? (
+              ) : status.data.status === "disconnected" ? (
+                <EmptyPanel
+                  title={status.data.hasCredentials
+                    ? (sw ? "Kikao kinasubiri kuunganishwa" : "Saved session is waiting to connect")
+                    : (sw ? "WhatsApp haijaunganishwa" : "WhatsApp is not linked")}
+                  description={status.data.hasCredentials
+                    ? (sw
+                      ? "Bonyeza Unganisha WhatsApp; huduma itajaribu kutumia kikao kilichohifadhiwa."
+                      : "Click Connect WhatsApp; the service will try to restore the saved session.")
+                    : (sw
+                      ? "Bonyeza Unganisha WhatsApp ili kupata QR mpya."
+                      : "Click Connect WhatsApp to generate a QR code.")}
+                />
+              ) : qr.fetchStatus === "fetching" ? (
                 <LoadingPanel />
               ) : qr.isError ? (
                 <EmptyPanel
