@@ -199,6 +199,27 @@ export type WhatsappConnectionState = {
   lockOwner: string | null;
 };
 
+export type WhatsappMonitoringSummary = {
+  generatedAt: string;
+  queue: {
+    pending: number;
+    processing: number;
+    failed: number;
+    dead: number;
+    sentAcceptedByWhatsAppLast24Hours: number;
+    otpAcceptedByWhatsAppLast24Hours: number;
+  };
+  operationalEvents: Record<string, { last24Hours: number; last7Days: number }>;
+  conversations: {
+    active: number;
+    awaitingPin: number;
+    supportFlow: number;
+    dataView: number;
+    unreadable: number;
+  };
+  deliveryConfirmationAvailable: false;
+};
+
 export type WhatsappQr = {
   dataUrl: string;
   expiresAt: string;
@@ -415,6 +436,10 @@ export function getHealthDetails() {
 
 export function getWhatsappStatus() {
   return apiRequest<WhatsappConnectionState>("/admin/whatsapp/status");
+}
+
+export function getWhatsappMonitoring() {
+  return apiRequest<WhatsappMonitoringSummary>("/admin/whatsapp/monitoring");
 }
 
 export function startWhatsapp() {

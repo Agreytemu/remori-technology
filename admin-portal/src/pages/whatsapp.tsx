@@ -35,6 +35,7 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-
 import { TransientFeedback } from "@/components/common/transient-feedback";
 import {
   disconnectWhatsapp,
+  getWhatsappMonitoring,
   getWhatsappMessageHistory,
   getWhatsappQr,
   getWhatsappStatus,
@@ -100,6 +101,13 @@ export function WhatsappPage() {
     queryKey: ["admin", "whatsapp", "history"],
     queryFn: () => getWhatsappMessageHistory(50),
     enabled: isApiConfigured,
+  });
+
+  const monitoring = useQuery({
+    queryKey: ["admin", "whatsapp", "monitoring"],
+    queryFn: getWhatsappMonitoring,
+    enabled: isApiConfigured,
+    refetchInterval: 15_000,
   });
 
   useEffect(() => {
@@ -289,6 +297,78 @@ export function WhatsappPage() {
               ? "Maamuzi ya akaunti, mikopo na kanuni za kikundi huelekezwa kwa msimamizi; bot haiidhinishi maombi."
               : "Account decisions, loans, and group rules are referred to an administrator; the bot cannot approve requests."}
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{sw ? "Ufuatiliaji wa huduma" : "Service monitoring"}</CardTitle>
+          <CardDescription>
+            {sw
+              ? "Vipimo vya foleni, msaidizi na matukio ya uendeshaji. Ujumbe uliokubaliwa na WhatsApp si uthibitisho wa kufikishwa."
+              : "Queue, assistant, and operational metrics. Acceptance by WhatsApp is not confirmation of delivery."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {monitoring.isPending ? <LoadingPanel /> : null}
+          {monitoring.isError ? (
+            <ErrorPanel
+              message={errorMessage(monitoring.error)}
+              onRetry={() => monitoring.refetch()}
+            />
+          ) : null}
+          {monitoring.data ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  [sw ? "Foleni inayosubiri" : "Pending queue", monitoring.data.queue.pending],
+                  [sw ? "Inachakatwa" : "Processing", monitoring.data.queue.processing],
+                  [sw ? "Imeshindwa / imekataliwa" : "Failed / dead", monitoring.data.queue.failed + monitoring.data.queue.dead],
+                  [sw ? "Mazungumzo hai" : "Active conversations", monitoring.data.conversations.active],
+                  [sw ? "Yanasubiri PIN" : "Awaiting PIN", monitoring.data.conversations.awaitingPin],
+                  [sw ? "Ombi la msaada" : "Support flow", monitoring.data.conversations.supportFlow],
+                  [sw ? "Ujumbe uliokubaliwa · saa 24" : "Outbound accepted · 24h", monitoring.data.queue.sentAcceptedByWhatsAppLast24Hours],
+                  [sw ? "OTP zilizokubaliwa · saa 24" : "OTPs accepted · 24h", monitoring.data.queue.otpAcceptedByWhatsAppLast24Hours],
+                  [sw ? "Majibu ya bot yaliyokubaliwa · saa 24" : "Bot replies accepted · 24h", monitoring.data.operationalEvents.inbound_reply_accepted?.last24Hours ?? 0],
+                ].map(([label, value]) => (
+                  <div className="rounded-xl border bg-muted/20 p-4" key={String(label)}>
+                    <p className="text-sm text-muted-foreground">{label}</p>
+                    <p className="mt-1 text-2xl font-semibold">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="grid gap-2 rounded-xl border p-4 text-sm sm:grid-cols-3">
+                <p>
+                  {sw ? "Ujumbe unaorudiwa · saa 24: " : "Duplicate inbound · 24h: "}
+                  {monitoring.data.operationalEvents.inbound_duplicate?.last24Hours ?? 0}
+                </p>
+                <p>
+                  {sw ? "Hitilafu za msaidizi · siku 7: " : "Assistant failures · 7d: "}
+                  {monitoring.data.operationalEvents.inbound_processing_failure?.last7Days ?? 0}
+                </p>
+                <p>
+                  {sw ? "Socket zilizowashwa upya · siku 7: " : "Socket restarts · 7d: "}
+                  {monitoring.data.operationalEvents.connection_restart?.last7Days ?? 0}
+                </p>
+                <p>
+                  {sw ? "Mabadiliko ya muunganisho · siku 7: " : "Connection transitions · 7d: "}
+                  {monitoring.data.operationalEvents.connection_transition?.last7Days ?? 0}
+                </p>
+              </div>
+              {monitoring.data.conversations.unreadable > 0 ? (
+                <p className="text-sm text-amber-700 dark:text-amber-300" role="status">
+                  {sw
+                    ? `Mazungumzo ${monitoring.data.conversations.unreadable} hayawezi kusomwa kwa vipimo.`
+                    : `${monitoring.data.conversations.unreadable} conversations could not be read for metrics.`}
+                </p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                {sw
+                  ? `Imesasishwa: ${formatDateTime(monitoring.data.generatedAt)} · WhatsApp haithibitishi kufikishwa kwa ujumbe katika vipimo hivi.`
+                  : `Updated: ${formatDateTime(monitoring.data.generatedAt)} · WhatsApp delivery receipts are not available in these metrics.`}
+              </p>
+            </>
+          ) : null}
         </CardContent>
       </Card>
 
