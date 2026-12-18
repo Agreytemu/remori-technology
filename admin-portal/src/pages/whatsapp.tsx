@@ -135,7 +135,10 @@ export function WhatsappPage() {
     mutationFn: reconnectWhatsapp,
     onSuccess: async () => {
       setActionMessage(sw ? "WhatsApp inaunganisha upya." : "WhatsApp is reconnecting.");
-      await refreshWhatsapp();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "status"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "qr"] }),
+      ]);
     },
   });
 
@@ -475,12 +478,23 @@ export function WhatsappPage() {
                   </p>
                 </div>
               ) : qr.isError ? (
-                <EmptyPanel
-                  title={sw ? "Msimbo wa QR haujapatikana" : "QR code is not available"}
-                  description={sw
-                    ? "Jaribu kuanzisha muunganisho tena. Ikiendelea, kagua hali ya WhatsApp service."
-                    : "Try starting the connection again. If this continues, check the WhatsApp service status."}
-                />
+                <div className="grid justify-items-center gap-3">
+                  <EmptyPanel
+                    title={sw ? "Msimbo wa QR haujapatikana" : "QR code is not available"}
+                    description={sw
+                      ? "Socket inaweza kuwa imekwama. Anzisha upya pairing ili kutengeneza QR mpya."
+                      : "The socket may be stuck. Restart pairing to generate a fresh QR code."}
+                  />
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => reconnect.mutate()}
+                  >
+                    {reconnect.isPending
+                      ? (sw ? "Inaanzisha upya..." : "Restarting...")
+                      : (sw ? "Tengeneza QR mpya" : "Generate new QR")}
+                  </Button>
+                </div>
               ) : qr.data ? (
                 <div className="grid justify-items-center gap-3">
                   <img
@@ -557,16 +571,21 @@ export function WhatsappPage() {
                 <span>{status.data.lastDisconnectedAt ? formatDateTime(status.data.lastDisconnectedAt) : "—"}</span>
               </div>
               <div className="grid gap-2">
-                {status.data.status !== "connected" ? (
+                {isConnected ? (
+                  <Button variant="outline" disabled={busy} onClick={() => reconnect.mutate()}>
+                    <RefreshCw className="size-4" />
+                    {sw ? "Unganisha upya" : "Reconnect"}
+                  </Button>
+                ) : isConnecting ? (
+                  <Button variant="outline" disabled>
+                    <LoaderCircle className="size-4 animate-spin" />
+                    {sw ? "Inaandaa muunganisho..." : "Preparing connection..."}
+                  </Button>
+                ) : (
                   <Button disabled={busy} onClick={() => start.mutate()}>
                     {start.isPending
                       ? (sw ? "Inaanzisha..." : "Starting...")
                       : (sw ? "Unganisha WhatsApp" : "Connect WhatsApp")}
-                  </Button>
-                ) : (
-                  <Button variant="outline" disabled={busy} onClick={() => reconnect.mutate()}>
-                    <RefreshCw className="size-4" />
-                    {sw ? "Unganisha upya" : "Reconnect"}
                   </Button>
                 )}
 
