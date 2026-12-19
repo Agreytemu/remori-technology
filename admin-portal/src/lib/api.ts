@@ -102,6 +102,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   let response = await fetch(buildUrl(path), {
     ...rest,
+    cache: "no-store",
     headers: {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
       ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
@@ -115,6 +116,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (refreshed) {
       response = await fetch(buildUrl(path), {
         ...rest,
+        cache: "no-store",
         headers: {
           ...(isForm ? {} : { "Content-Type": "application/json" }),
           Authorization: `Bearer ${refreshed.accessToken}`,

@@ -572,11 +572,16 @@ export function WhatsappPage() {
                 <div className="grid gap-1">
                   <p className="font-medium">{sw ? "QR haijapatikana" : "QR not available"}</p>
                   <p className="max-w-xs text-sm text-muted-foreground">
-                    {sw ? "Jaribu kuanzisha upya muunganisho." : "Try restarting the connection to generate a fresh code."}
+                    {sw ? "Jaribu kupata msimbo tena." : "Try fetching the code again."}
                   </p>
                 </div>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => reconnect.mutate()}>
-                  {reconnect.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || qr.isFetching}
+                  onClick={() => void qr.refetch()}
+                >
+                  {qr.isFetching ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                   {sw ? "Jaribu tena" : "Try again"}
                 </Button>
               </div>
