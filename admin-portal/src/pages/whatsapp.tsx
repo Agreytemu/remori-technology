@@ -131,7 +131,7 @@ export function WhatsappPage() {
     queryKey: ["admin", "whatsapp", "qr"],
     queryFn: getWhatsappQr,
     enabled: isApiConfigured && shouldPollQr,
-    refetchInterval: 10_000,
+    refetchInterval: 3_000,
     retry: false,
   });
 
@@ -257,6 +257,7 @@ export function WhatsappPage() {
     logout.isPending ||
     switchAccount.isPending;
   const s = status.data;
+  const readyQr = qr.data?.status === "ready" ? qr.data : null;
   const isConnected = s?.status === "connected";
   const isConnecting = s?.status === "connecting" || s?.status === "reconnecting";
   const isWaiting = s?.status === "waiting_for_lock";
@@ -544,18 +545,18 @@ export function WhatsappPage() {
                   {sw ? "Hakuna hatua nyingine inayohitajika." : "No further action needed."}
                 </p>
               </div>
-            ) : shouldPollQr && qr.data ? (
+            ) : shouldPollQr && readyQr ? (
               <div className="grid justify-items-center gap-4 animate-in fade-in zoom-in-95 duration-300">
                 <div className="rounded-2xl border bg-white p-3 shadow-sm">
                   <img
-                    src={qr.data.dataUrl}
+                    src={readyQr.dataUrl}
                     alt={sw ? "Msimbo wa QR wa WhatsApp" : "WhatsApp QR code"}
                     className="size-56 max-w-full"
                   />
                 </div>
                 <div className="grid justify-items-center gap-2 text-center">
                   <p className="text-xs text-muted-foreground">
-                    {sw ? "Inaisha" : "Expires"}: {formatDateTime(qr.data.expiresAt)}
+                    {sw ? "Inaisha" : "Expires"}: {formatDateTime(readyQr.expiresAt)}
                   </p>
                   <Button variant="outline" size="sm" onClick={() => void qr.refetch()}>
                     <RefreshCw className={cn("size-4", qr.isFetching && "animate-spin")} />

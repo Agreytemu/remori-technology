@@ -220,10 +220,9 @@ export type WhatsappMonitoringSummary = {
   deliveryConfirmationAvailable: false;
 };
 
-export type WhatsappQr = {
-  dataUrl: string;
-  expiresAt: string;
-};
+export type WhatsappQr =
+  | { status: "ready"; dataUrl: string; expiresAt: string }
+  | { status: "pending"; dataUrl: null; expiresAt: null };
 
 export type WhatsappMessageHistory = {
   id: string;
