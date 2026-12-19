@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   CheckCircle2,
-  CircleAlert,
   LoaderCircle,
   MessageCircle,
+  Power,
   QrCode,
   RefreshCw,
+  Send,
   ShieldCheck,
   Smartphone,
   Unplug,
@@ -35,8 +37,8 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/common/state-
 import { TransientFeedback } from "@/components/common/transient-feedback";
 import {
   disconnectWhatsapp,
-  getWhatsappMonitoring,
   getWhatsappMessageHistory,
+  getWhatsappMonitoring,
   getWhatsappQr,
   getWhatsappStatus,
   logoutWhatsapp,
@@ -48,6 +50,7 @@ import {
 import { isApiConfigured, errorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { labelStatus, useLocale } from "@/lib/locale-context";
+import { cn } from "@/lib/utils";
 
 const statusTone: Record<WhatsappConnectionStatus, "default" | "secondary" | "destructive" | "outline"> = {
   connected: "default",
@@ -71,12 +74,47 @@ const messageKindLabels: Record<string, { sw: string; en: string }> = {
   withdrawal: { sw: "Kutoa fedha", en: "Withdrawal" },
 };
 
+function StatusDot({ status }: { status: WhatsappConnectionStatus | "unknown" }) {
+  const connected = status === "connected";
+  const pending = status === "connecting" || status === "reconnecting" || status === "waiting_for_lock";
+  const danger = status === "error" || status === "logged_out";
+  return (
+    <span className="relative flex size-2.5 shrink-0">
+      {pending ? <span className="absolute inline-flex size-full animate-ping rounded-full bg-foreground/40" /> : null}
+      {connected ? (
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500/40 [animation-duration:2.4s]" />
+      ) : null}
+      <span
+        className={cn(
+          "relative inline-flex size-2.5 rounded-full",
+          connected && "bg-emerald-500",
+          pending && "bg-foreground/50",
+          danger && "bg-destructive",
+          !connected && !pending && !danger && "bg-muted-foreground/40"
+        )}
+      />
+    </span>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="rounded-xl border bg-card p-4 transition-colors hover:bg-muted/30">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
 export function WhatsappPage() {
   const { locale } = useLocale();
   const sw = locale === "sw";
   const queryClient = useQueryClient();
   const [phone, setPhone] = useState("");
-  const [kind, setKind] = useState<"text" | "transaction" | "announcement" | "contribution" | "shares" | "loan" | "repayment" | "withdrawal">("text");
+  const [kind, setKind] = useState<
+    "text" | "transaction" | "announcement" | "contribution" | "shares" | "loan" | "repayment" | "withdrawal"
+  >("text");
   const [body, setBody] = useState("");
   const [actionMessage, setActionMessage] = useState("");
 
@@ -99,7 +137,7 @@ export function WhatsappPage() {
 
   const history = useQuery({
     queryKey: ["admin", "whatsapp", "history"],
-    queryFn: () => getWhatsappMessageHistory(50),
+    queryFn: () => getWhatsappMessageHistory(20),
     enabled: isApiConfigured,
   });
 
@@ -117,7 +155,11 @@ export function WhatsappPage() {
   }, [status.data?.status, queryClient]);
 
   const refreshWhatsapp = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "status"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "status"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "monitoring"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "history"] }),
+    ]);
   };
 
   const start = useMutation({
@@ -145,12 +187,31 @@ export function WhatsappPage() {
   const disconnect = useMutation({
     mutationFn: disconnectWhatsapp,
     onSuccess: async () => {
-      setActionMessage(sw ? "WhatsApp imetenganishwa." : "WhatsApp disconnected.");
+      setActionMessage(
+        sw
+          ? "Muunganisho umefungwa. Kikao kimehifadhiwa kwa kuunganisha tena."
+          : "Connection stopped. The saved session was kept for reconnecting."
+      );
       await refreshWhatsapp();
     },
   });
 
   const logout = useMutation({
+    mutationFn: logoutWhatsapp,
+    onSuccess: async () => {
+      setActionMessage(
+        sw
+          ? "Kikao kimeondolewa. Unaweza kuunganisha akaunti mpya."
+          : "Session removed. You can connect a new account."
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "status"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "qr"] }),
+      ]);
+    },
+  });
+
+  const switchAccount = useMutation({
     mutationFn: async () => {
       await logoutWhatsapp();
       return startWhatsapp();
@@ -158,8 +219,8 @@ export function WhatsappPage() {
     onSuccess: async () => {
       setActionMessage(
         sw
-          ? "Kikao kimeondolewa; QR mpya inaandaliwa. Skani msimbo utakapoonekana."
-          : "Session removed; a new QR code is being prepared. Scan it when it appears."
+          ? "Kikao cha awali kimeondolewa. Skani QR kuunganisha namba nyingine."
+          : "Previous session removed. Scan the QR to connect a different number."
       );
     },
     onSettled: async () => {
@@ -175,8 +236,12 @@ export function WhatsappPage() {
     onSuccess: async (result) => {
       setActionMessage(
         result.duplicate
-          ? (sw ? "Ujumbe tayari uliwasilishwa kwa keyi hii." : "This message was already submitted.")
-          : (sw ? "Ujumbe umewekwa kwenye foleni." : "Message queued for delivery.")
+          ? sw
+            ? "Ujumbe huu tayari ulikuwa kwenye foleni."
+            : "This message was already queued."
+          : sw
+            ? "Ujumbe umewekwa kwenye foleni."
+            : "Message queued for delivery."
       );
       setBody("");
       await queryClient.invalidateQueries({ queryKey: ["admin", "whatsapp", "history"] });
@@ -184,497 +249,491 @@ export function WhatsappPage() {
   });
 
   const actionError =
-    start.error ?? reconnect.error ?? disconnect.error ?? logout.error ?? send.error;
+    start.error ?? reconnect.error ?? disconnect.error ?? logout.error ?? switchAccount.error ?? send.error;
   const busy =
-    start.isPending || reconnect.isPending || disconnect.isPending || logout.isPending;
-  const isConnected = status.data?.status === "connected";
-  const isConnecting =
-    status.data?.status === "connecting" || status.data?.status === "reconnecting";
-  const ConnectionIcon = isConnected
-    ? CheckCircle2
-    : isConnecting
-      ? LoaderCircle
-      : CircleAlert;
-  const connectionLabel = status.data
-    ? labelStatus(locale, status.data.status)
-    : status.isError
-      ? (sw ? "Huduma haipatikani" : "Service unavailable")
-      : (sw ? "Inakagua..." : "Checking...");
-  const reconnectNotice =
-    status.data?.status === "logged_out" || status.data?.lastErrorCode === "401"
-      ? (sw
-        ? "Kikao kimekataliwa. Chagua “Ondoa kikao”, kisha unganisha tena na skani QR mpya."
-        : "The session was logged out. Choose “Log out”, then connect again and scan a fresh QR code.")
-      : status.data?.status === "waiting_for_lock"
-        ? (sw
-          ? "WhatsApp inasubiri nafasi ya muunganisho. Huduma itajaribu tena yenyewe."
-          : "WhatsApp is waiting for the connection lock. The service will retry automatically.")
-        : status.data?.status === "reconnecting"
-          ? (sw
-            ? "Muunganisho umekatika; huduma inajaribu tena. Ikifika kikomo, itaanzisha socket upya na kuendelea."
-            : "The connection dropped; the service is retrying. After its retry limit, it restarts the socket and keeps trying.")
-          : status.data?.status === "error"
-            ? (sw
-              ? "WhatsApp imesimamisha kuunganisha tena. Kagua akaunti; huenda ukahitaji kuondoa kikao na kuskani QR mpya."
-              : "WhatsApp stopped reconnecting. Check the account; you may need to log out and scan a fresh QR code.")
+    start.isPending ||
+    reconnect.isPending ||
+    disconnect.isPending ||
+    logout.isPending ||
+    switchAccount.isPending;
+  const s = status.data;
+  const isConnected = s?.status === "connected";
+  const isConnecting = s?.status === "connecting" || s?.status === "reconnecting";
+  const isWaiting = s?.status === "waiting_for_lock";
+  const canConnect = s?.status === "disconnected" || s?.status === "logged_out" || s?.status === "error";
+
+  const notice =
+    s?.status === "logged_out" || s?.lastErrorCode === "401"
+      ? sw
+        ? "Kikao kimekatika. Ondoa kikao kisha unganisha upya na QR mpya."
+        : "Session was logged out. Log out, then connect again and scan a fresh QR code."
+      : s?.status === "waiting_for_lock"
+        ? sw
+          ? "Inasubiri nafasi ya muunganisho. Itajaribu tena yenyewe."
+          : "Waiting for the connection lock. It will retry automatically."
+        : s?.status === "reconnecting"
+          ? sw
+            ? "Muunganisho umekatika; huduma inajaribu kuurejesha."
+            : "Connection dropped; the service is retrying automatically."
+          : s?.status === "error"
+            ? sw
+              ? "Muunganisho umesimama. Jaribu kuunganisha upya au ondoa kikao."
+              : "Connection stopped. Try reconnecting or log out and scan a new QR."
             : null;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 animate-in fade-in duration-500">
       <PageHeader
-        eyebrow={sw ? "KITUO CHA MAWASILIANO" : "COMMUNICATIONS CENTER"}
-        title="WhatsApp Business"
-        description={sw
-          ? "Simamia akaunti rasmi, arifa za wanachama na ujumbe wa VICOBA sehemu moja."
-          : "Manage the official account, member notifications, and VICOBA messages in one place."}
+        eyebrow={sw ? "Mawasiliano" : "Communications"}
+        title="WhatsApp"
+        description={
+          sw
+            ? "Unganisha akaunti rasmi na fuatilia ujumbe kwa wanachama."
+            : "Connect the official account and track member messages."
+        }
         action={
-          <Button variant="outline" size="sm" onClick={() => void refreshWhatsapp()}>
-            <RefreshCw className="size-4" />
-            {sw ? "Pakia upya" : "Refresh"}
-          </Button>
+          <div className="flex items-center gap-2">
+            {s ? (
+              <Badge
+                variant={statusTone[s.status]}
+                className={cn(
+                  "gap-2 px-3 py-1",
+                  isConnected && "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                )}
+              >
+                <StatusDot status={s.status} />
+                {labelStatus(locale, s.status)}
+              </Badge>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={() => void refreshWhatsapp()}>
+              <RefreshCw className={cn("size-4", status.isFetching && "animate-spin")} />
+              {sw ? "Sasisha" : "Refresh"}
+            </Button>
+          </div>
         }
       />
 
-      <Card className="overflow-hidden border-emerald-700/20 bg-gradient-to-br from-emerald-600 via-green-600 to-emerald-700 text-white shadow-lg shadow-emerald-950/10">
-        <CardContent className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-          <div className="flex min-w-0 items-start gap-4">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20">
-              <MessageCircle className="size-8" />
-            </div>
-            <div className="grid gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
-                VICOBA KIDIGITALI · OFFICIAL ACCOUNT
-              </p>
-              <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-                {sw ? "Kituo rasmi cha WhatsApp" : "Official WhatsApp channel"}
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-white/80">
-                {sw
-                  ? "Tuma OTP salama na taarifa za michango, hisa na huduma moja kwa moja kwa wanachama."
-                  : "Send secure verification codes and contribution, share, and service updates to members."}
-              </p>
-            </div>
-          </div>
-          <div
-            className={`inline-flex w-fit items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm font-semibold ${
-              isConnected ? "bg-white/20" : "bg-black/10"
-            }`}
-          >
-            <ConnectionIcon className={`size-4 ${isConnecting ? "animate-spin" : ""}`} />
-            {connectionLabel}
-          </div>
-          <div className="grid gap-3 border-t border-white/20 pt-5 sm:grid-cols-3 lg:col-span-2">
-            <div className="grid gap-1">
-              <span className="text-xs text-white/70">{sw ? "Namba iliyounganishwa" : "Connected number"}</span>
-              <span className="text-sm font-semibold">{status.data?.connectedPhone ?? "—"}</span>
-            </div>
-            <div className="grid gap-1">
-              <span className="text-xs text-white/70">{sw ? "Kikao kilichohifadhiwa" : "Saved session"}</span>
-              <span className="text-sm font-semibold">
-                {status.data?.hasCredentials ? (sw ? "Ndiyo" : "Available") : (sw ? "Bado" : "Not linked")}
-              </span>
-            </div>
-            <div className="grid gap-1">
-              <span className="text-xs text-white/70">{sw ? "Muunganisho wa mwisho" : "Last connected"}</span>
-              <span className="text-sm font-semibold">
-                {status.data?.lastConnectedAt ? formatDateTime(status.data.lastConnectedAt) : "—"}
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {actionError ? <ErrorPanel message={errorMessage(actionError)} /> : null}
+      {actionMessage ? (
+        <TransientFeedback title={sw ? "Imefanikiwa" : "Success"} message={actionMessage} tone="success" />
+      ) : null}
 
-      <Card className="border-emerald-500/20">
-        <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-3">
-            <MessageCircle className="size-5 text-emerald-600" />
-            {sw ? "Msaidizi wa huduma kwa wateja" : "Customer support assistant"}
-            <Badge variant={isConnected ? "default" : "secondary"}>
-              {isConnected
-                ? (sw ? "Inatumika" : "Active")
-                : (sw ? "Inasubiri muunganisho" : "Waiting for connection")}
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            {sw
-              ? "Hujibu ujumbe wa moja kwa moja kwa Kiswahili au Kiingereza kuhusu michango, hisa, mikopo, akaunti na msaada wa kikundi."
-              : "Automatically answers direct messages in Swahili or English about contributions, shares, loans, accounts, and group support."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-          <p>
-            {sw
-              ? "Tumia MENU kuona machaguo. Bot haitumii AI ya nje, haisomi ujumbe wa vikundi, wala haihifadhi maudhui ya ujumbe."
-              : "Reply MENU to see options. The bot uses no external AI, does not read group messages, and does not store message content."}
-          </p>
-          <p>
-            {sw
-              ? "Maamuzi ya akaunti, mikopo na kanuni za kikundi huelekezwa kwa msimamizi; bot haiidhinishi maombi."
-              : "Account decisions, loans, and group rules are referred to an administrator; the bot cannot approve requests."}
-          </p>
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <Card className="overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className={cn(
+                    "flex size-11 items-center justify-center rounded-xl border transition-colors duration-500",
+                    isConnected
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-background text-muted-foreground"
+                  )}
+                >
+                  {isConnected ? (
+                    <CheckCircle2 className="size-5" />
+                  ) : isConnecting || isWaiting ? (
+                    <LoaderCircle className="size-5 animate-spin" />
+                  ) : (
+                    <MessageCircle className="size-5" />
+                  )}
+                </div>
+                <div>
+                  <CardTitle className="text-lg">
+                    {isConnected
+                      ? sw
+                        ? "Akaunti imeunganishwa"
+                        : "Account connected"
+                      : isConnecting || isWaiting
+                        ? sw
+                          ? "Inaunganisha..."
+                          : "Connecting..."
+                        : sw
+                          ? "Akaunti haijaunganishwa"
+                          : "Account not connected"}
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {isConnected
+                      ? sw
+                        ? "WhatsApp iko tayari kutuma ujumbe kwa wanachama."
+                        : "WhatsApp is ready to send messages to members."
+                      : sw
+                        ? "Unganisha simu ya akaunti rasmi ili kuanza kutuma ujumbe."
+                        : "Link the official account phone to start sending messages."}
+                  </CardDescription>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-5 p-5">
+            {status.isPending ? <LoadingPanel /> : null}
+            {status.isError ? <ErrorPanel message={errorMessage(status.error)} onRetry={() => status.refetch()} /> : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{sw ? "Ufuatiliaji wa huduma" : "Service monitoring"}</CardTitle>
-          <CardDescription>
-            {sw
-              ? "Vipimo vya foleni, msaidizi na matukio ya uendeshaji. Ujumbe uliokubaliwa na WhatsApp si uthibitisho wa kufikishwa."
-              : "Queue, assistant, and operational metrics. Acceptance by WhatsApp is not confirmation of delivery."}
-          </CardDescription>
+            {s ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid gap-1">
+                    <span className="text-xs text-muted-foreground">{sw ? "Namba" : "Number"}</span>
+                    <span className="font-medium">{s.connectedPhone ?? "—"}</span>
+                  </div>
+                  <div className="grid gap-1">
+                    <span className="text-xs text-muted-foreground">{sw ? "Kikao" : "Session"}</span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <ShieldCheck className={cn("size-3.5", s.hasCredentials ? "text-emerald-600" : "text-muted-foreground")} />
+                      {s.hasCredentials ? (sw ? "Kimehifadhiwa" : "Saved") : sw ? "Hakipo" : "None"}
+                    </span>
+                  </div>
+                  <div className="grid gap-1">
+                    <span className="text-xs text-muted-foreground">{sw ? "Muunganisho wa mwisho" : "Last connected"}</span>
+                    <span className="font-medium">{s.lastConnectedAt ? formatDateTime(s.lastConnectedAt) : "—"}</span>
+                  </div>
+                  <div className="grid gap-1">
+                    <span className="text-xs text-muted-foreground">{sw ? "Mara ya mwisho kutenganishwa" : "Last disconnected"}</span>
+                    <span className="font-medium">{s.lastDisconnectedAt ? formatDateTime(s.lastDisconnectedAt) : "—"}</span>
+                  </div>
+                </div>
+
+                {notice ? (
+                  <div className="rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground animate-in fade-in duration-300">
+                    {notice}
+                    {s.lastErrorCode ? (
+                      <span className="mt-1 block text-xs">Code: {s.lastErrorCode} · {sw ? "Majaribio" : "Retries"}: {s.retryCount}</span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {canConnect ? (
+                    <Button onClick={() => start.mutate()} disabled={busy}>
+                      {start.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Power className="size-4" />}
+                      {s.hasCredentials
+                        ? sw ? "Rejesha muunganisho" : "Restore session"
+                        : sw ? "Unganisha" : "Connect"}
+                    </Button>
+                  ) : null}
+                  {isConnecting || isWaiting ? (
+                    <Button variant="outline" disabled>
+                      <LoaderCircle className="size-4 animate-spin" />
+                      {sw ? "Inaandaa..." : "Preparing..."}
+                    </Button>
+                  ) : null}
+                  {isConnected || s.status === "reconnecting" ? (
+                    <Button variant="outline" onClick={() => reconnect.mutate()} disabled={busy}>
+                      <RefreshCw className={cn("size-4", reconnect.isPending && "animate-spin")} />
+                      {sw ? "Unganisha upya" : "Reconnect"}
+                    </Button>
+                  ) : null}
+
+                  {s.status !== "disconnected" ? (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="outline" disabled={busy}>
+                          <Unplug className="size-4" />
+                          {sw ? "Tenganisha" : "Disconnect"}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>{sw ? "Tenganisha WhatsApp?" : "Disconnect WhatsApp?"}</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            {sw
+                              ? "Muunganisho utafungwa lakini kikao kilichohifadhiwa kitabaki."
+                              : "This stops the live connection but keeps the saved session."}
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>{sw ? "Ghairi" : "Cancel"}</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => disconnect.mutate()}>
+                            {sw ? "Tenganisha" : "Disconnect"}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  ) : null}
+
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        className="text-muted-foreground hover:text-destructive"
+                        disabled={busy || !s.hasCredentials}
+                      >
+                        {sw ? "Ondoa kikao" : "Log out"}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{sw ? "Ondoa kikao?" : "Log out of WhatsApp?"}</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {sw
+                            ? "Kikao kitafutwa na utahitaji kuskani QR mpya ili kuunganisha tena. Historia ya ujumbe na rekodi za biashara zitabaki."
+                            : "This removes the saved session. You will need to scan a new QR code to connect again. Message history and business records remain intact."}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{sw ? "Ghairi" : "Cancel"}</AlertDialogCancel>
+                        <AlertDialogAction variant="destructive" onClick={() => logout.mutate()}>
+                          {sw ? "Ondoa kikao" : "Log out"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" className="text-muted-foreground" disabled={busy}>
+                        {sw ? "Badilisha namba" : "Switch account"}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{sw ? "Badilisha akaunti ya WhatsApp?" : "Switch WhatsApp account?"}</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {sw
+                            ? "Kikao cha sasa kitaondolewa na QR mpya itaonyeshwa ili uunganishe namba nyingine. Historia na rekodi hazitafutwa."
+                            : "The current session will be removed and a fresh QR will be shown so you can connect a different number. History and records are preserved."}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{sw ? "Ghairi" : "Cancel"}</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => switchAccount.mutate()}>
+                          {sw ? "Badilisha" : "Switch account"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-500 [animation-delay:80ms]">
+          <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-xl border bg-background text-muted-foreground">
+                <QrCode className="size-5" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">{sw ? "Unganisha kifaa" : "Link device"}</CardTitle>
+                <CardDescription>
+                  {sw ? "Skani QR kwa simu ya akaunti rasmi." : "Scan the QR with the official account phone."}
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="flex min-h-[320px] items-center justify-center p-6">
+            {!s ? (
+              <p className="text-sm text-muted-foreground">{sw ? "Inasubiri hali..." : "Waiting for status..."}</p>
+            ) : isConnected ? (
+              <div className="grid justify-items-center gap-4 text-center animate-in fade-in zoom-in-95 duration-500">
+                <div className="relative flex size-20 items-center justify-center">
+                  <span className="absolute inset-0 rounded-full bg-emerald-500/10 animate-ping [animation-duration:2.6s]" />
+                  <span className="relative flex size-20 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
+                    <CheckCircle2 className="size-10" />
+                  </span>
+                </div>
+                <div className="grid gap-1">
+                  <p className="font-semibold">{sw ? "Imeunganishwa kikamilifu" : "Successfully connected"}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {s.connectedPhone ?? (sw ? "Akaunti iko tayari." : "The account is ready.")}
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {sw ? "Hakuna hatua nyingine inayohitajika." : "No further action needed."}
+                </p>
+              </div>
+            ) : shouldPollQr && qr.data ? (
+              <div className="grid justify-items-center gap-4 animate-in fade-in zoom-in-95 duration-300">
+                <div className="rounded-2xl border bg-white p-3 shadow-sm">
+                  <img
+                    src={qr.data.dataUrl}
+                    alt={sw ? "Msimbo wa QR wa WhatsApp" : "WhatsApp QR code"}
+                    className="size-56 max-w-full"
+                  />
+                </div>
+                <div className="grid justify-items-center gap-2 text-center">
+                  <p className="text-xs text-muted-foreground">
+                    {sw ? "Inaisha" : "Expires"}: {formatDateTime(qr.data.expiresAt)}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => void qr.refetch()}>
+                    <RefreshCw className={cn("size-4", qr.isFetching && "animate-spin")} />
+                    {sw ? "Onyesha QR mpya" : "Refresh QR"}
+                  </Button>
+                </div>
+              </div>
+            ) : shouldPollQr && qr.isError ? (
+              <div className="grid justify-items-center gap-3 text-center animate-in fade-in duration-300">
+                <div className="flex size-14 items-center justify-center rounded-2xl border bg-muted/30 text-muted-foreground">
+                  <QrCode className="size-7" />
+                </div>
+                <div className="grid gap-1">
+                  <p className="font-medium">{sw ? "QR haijapatikana" : "QR not available"}</p>
+                  <p className="max-w-xs text-sm text-muted-foreground">
+                    {sw ? "Jaribu kuanzisha upya muunganisho." : "Try restarting the connection to generate a fresh code."}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => reconnect.mutate()}>
+                  {reconnect.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                  {sw ? "Jaribu tena" : "Try again"}
+                </Button>
+              </div>
+            ) : shouldPollQr ? (
+              <div className="grid justify-items-center gap-3 text-center animate-in fade-in duration-300">
+                <div className="flex size-16 items-center justify-center rounded-2xl border bg-muted/30">
+                  <LoaderCircle className="size-7 animate-spin text-muted-foreground" />
+                </div>
+                <div className="grid gap-1">
+                  <p className="font-medium">{sw ? "Inaandaa msimbo wa QR..." : "Preparing QR code..."}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {sw ? "Hii inaweza kuchukua sekunde chache." : "This may take a few seconds."}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid justify-items-center gap-4 text-center animate-in fade-in duration-300">
+                <div className="flex size-16 items-center justify-center rounded-2xl border bg-muted/30 text-muted-foreground">
+                  <Smartphone className="size-8" />
+                </div>
+                <div className="grid gap-1">
+                  <p className="font-medium">
+                    {s.hasCredentials
+                      ? sw
+                        ? "Tayari kuunganisha tena"
+                        : "Ready to reconnect"
+                      : sw
+                        ? "Tayari kuunganisha"
+                        : "Ready to connect"}
+                  </p>
+                  <p className="max-w-xs text-sm text-muted-foreground">
+                    {s.hasCredentials
+                      ? sw
+                        ? "Kikao kipo. Bonyeza Unganisha ili kuendelea."
+                        : "A saved session exists. Press Connect to restore it."
+                      : sw
+                        ? "Bonyeza Unganisha, kisha skani QR kwenye simu."
+                        : "Press Connect, then scan the QR on your phone."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-center gap-2 text-xs text-muted-foreground">
+                  {[
+                    sw ? "Fungua WhatsApp" : "Open WhatsApp",
+                    sw ? "Vifaa vilivyounganishwa" : "Linked devices",
+                    sw ? "Unganisha kifaa" : "Link a device",
+                  ].map((step, i) => (
+                    <span key={step} className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1.5">
+                      <span className="font-semibold text-foreground">{i + 1}</span> {step}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 [animation-delay:120ms]">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">{sw ? "Ufuatiliaji" : "Monitoring"}</CardTitle>
+              <CardDescription>{sw ? "Muhtasari wa foleni na huduma." : "Queue and service overview."}</CardDescription>
+            </div>
+            {monitoring.data ? (
+              <p className="text-xs text-muted-foreground">
+                {sw ? "Imesasishwa" : "Updated"} {formatDateTime(monitoring.data.generatedAt)}
+              </p>
+            ) : null}
+          </div>
         </CardHeader>
         <CardContent className="grid gap-4">
           {monitoring.isPending ? <LoadingPanel /> : null}
           {monitoring.isError ? (
-            <ErrorPanel
-              message={errorMessage(monitoring.error)}
-              onRetry={() => monitoring.refetch()}
-            />
+            <ErrorPanel message={errorMessage(monitoring.error)} onRetry={() => monitoring.refetch()} />
           ) : null}
           {monitoring.data ? (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  [sw ? "Foleni inayosubiri" : "Pending queue", monitoring.data.queue.pending],
-                  [sw ? "Inachakatwa" : "Processing", monitoring.data.queue.processing],
-                  [sw ? "Imeshindwa / imekataliwa" : "Failed / dead", monitoring.data.queue.failed + monitoring.data.queue.dead],
-                  [sw ? "Mazungumzo hai" : "Active conversations", monitoring.data.conversations.active],
-                  [sw ? "Yanasubiri PIN" : "Awaiting PIN", monitoring.data.conversations.awaitingPin],
-                  [sw ? "Ombi la msaada" : "Support flow", monitoring.data.conversations.supportFlow],
-                  [sw ? "Ujumbe uliokubaliwa · saa 24" : "Outbound accepted · 24h", monitoring.data.queue.sentAcceptedByWhatsAppLast24Hours],
-                  [sw ? "OTP zilizokubaliwa · saa 24" : "OTPs accepted · 24h", monitoring.data.queue.otpAcceptedByWhatsAppLast24Hours],
-                  [sw ? "Majibu ya bot yaliyokubaliwa · saa 24" : "Bot replies accepted · 24h", monitoring.data.operationalEvents.inbound_reply_accepted?.last24Hours ?? 0],
-                ].map(([label, value]) => (
-                  <div className="rounded-xl border bg-muted/20 p-4" key={String(label)}>
-                    <p className="text-sm text-muted-foreground">{label}</p>
-                    <p className="mt-1 text-2xl font-semibold">{value}</p>
-                  </div>
-                ))}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <Stat
+                  label={sw ? "Foleni" : "Queued"}
+                  value={monitoring.data.queue.pending}
+                  hint={sw ? "Zinasubiri kutumwa" : "Waiting to send"}
+                />
+                <Stat
+                  label={sw ? "Zilizokubaliwa (24h)" : "Accepted (24h)"}
+                  value={monitoring.data.queue.sentAcceptedByWhatsAppLast24Hours}
+                  hint={sw ? "Zimepokelewa na WhatsApp" : "Accepted by WhatsApp"}
+                />
+                <Stat
+                  label={sw ? "Imeshindwa" : "Failed"}
+                  value={monitoring.data.queue.failed + monitoring.data.queue.dead}
+                  hint={sw ? "Zinazohitaji umakini" : "Need attention"}
+                />
+                <Stat
+                  label={sw ? "Mazungumzo hai" : "Active chats"}
+                  value={monitoring.data.conversations.active}
+                  hint={sw ? "Msaidizi wa huduma" : "Support assistant"}
+                />
               </div>
-              <div className="grid gap-2 rounded-xl border p-4 text-sm sm:grid-cols-3">
-                <p>
-                  {sw ? "Ujumbe unaorudiwa · saa 24: " : "Duplicate inbound · 24h: "}
-                  {monitoring.data.operationalEvents.inbound_duplicate?.last24Hours ?? 0}
-                </p>
-                <p>
-                  {sw ? "Hitilafu za msaidizi · siku 7: " : "Assistant failures · 7d: "}
-                  {monitoring.data.operationalEvents.inbound_processing_failure?.last7Days ?? 0}
-                </p>
-                <p>
-                  {sw ? "Socket zilizowashwa upya · siku 7: " : "Socket restarts · 7d: "}
-                  {monitoring.data.operationalEvents.connection_restart?.last7Days ?? 0}
-                </p>
-                <p>
-                  {sw ? "Mabadiliko ya muunganisho · siku 7: " : "Connection transitions · 7d: "}
-                  {monitoring.data.operationalEvents.connection_transition?.last7Days ?? 0}
-                </p>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+                <span>
+                  {sw ? "OTP (24h): " : "OTPs (24h): "}
+                  <strong className="font-medium text-foreground">{monitoring.data.queue.otpAcceptedByWhatsAppLast24Hours}</strong>
+                </span>
+                <span>
+                  {sw ? "Majibu ya bot (24h): " : "Bot replies (24h): "}
+                  <strong className="font-medium text-foreground">
+                    {monitoring.data.operationalEvents.inbound_reply_accepted?.last24Hours ?? 0}
+                  </strong>
+                </span>
+                <span>
+                  {sw ? "Hitilafu (siku 7): " : "Errors (7d): "}
+                  <strong className="font-medium text-foreground">
+                    {monitoring.data.operationalEvents.inbound_processing_failure?.last7Days ?? 0}
+                  </strong>
+                </span>
+                <span>
+                  {sw ? "Uunganisho upya (siku 7): " : "Reconnects (7d): "}
+                  <strong className="font-medium text-foreground">
+                    {monitoring.data.operationalEvents.connection_restart?.last7Days ?? 0}
+                  </strong>
+                </span>
+                <span className="ml-auto inline-flex items-center gap-1">
+                  <ArrowUpRight className="size-3" />
+                  {sw ? "Kukubaliwa si uthibitisho wa kufikishwa." : "Acceptance is not delivery confirmation."}
+                </span>
               </div>
-              {monitoring.data.conversations.unreadable > 0 ? (
-                <p className="text-sm text-amber-700 dark:text-amber-300" role="status">
-                  {sw
-                    ? `Mazungumzo ${monitoring.data.conversations.unreadable} hayawezi kusomwa kwa vipimo.`
-                    : `${monitoring.data.conversations.unreadable} conversations could not be read for metrics.`}
-                </p>
-              ) : null}
-              <p className="text-xs text-muted-foreground">
-                {sw
-                  ? `Imesasishwa: ${formatDateTime(monitoring.data.generatedAt)} · WhatsApp haithibitishi kufikishwa kwa ujumbe katika vipimo hivi.`
-                  : `Updated: ${formatDateTime(monitoring.data.generatedAt)} · WhatsApp delivery receipts are not available in these metrics.`}
-              </p>
             </>
           ) : null}
         </CardContent>
       </Card>
 
-      {status.isPending ? <LoadingPanel /> : null}
-      {status.isError ? <ErrorPanel message={errorMessage(status.error)} onRetry={() => status.refetch()} /> : null}
-
-      {actionError ? (
-        <ErrorPanel message={errorMessage(actionError)} />
-      ) : null}
-
-      {actionMessage ? (
-        <TransientFeedback title={sw ? "Taarifa" : "Status"} message={actionMessage} tone="success" />
-      ) : null}
-
-      {status.data ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.72fr)]">
-          <Card className="overflow-hidden">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                  <QrCode className="size-5" />
-                </span>
-                <span>{sw ? "Unganisha kifaa" : "Link a device"}</span>
-              </CardTitle>
-              <CardDescription>
-                {sw
-                  ? "Unganisha simu ya akaunti rasmi kwa kuskani msimbo wa QR."
-                  : "Connect the official account phone by scanning its QR code."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {status.data.status === "connected" ? (
-                <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-6 text-center">
-                  <span className="flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                    <CheckCircle2 className="size-8" />
-                  </span>
-                  <div className="grid gap-1">
-                    <p className="text-lg font-semibold">
-                      {sw ? "Akaunti iko tayari" : "Account is ready"}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {status.data.connectedPhone ?? (sw ? "Namba haijapatikana" : "Phone not available")}
-                    </p>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    <ShieldCheck className="mr-1 inline size-3.5" />
-                    {sw ? "Kikao kimehifadhiwa kwa usalama." : "Session is securely saved."}
-                  </p>
-                </div>
-              ) : status.data.status === "disconnected" ? (
-                <div className="grid min-h-72 content-center justify-items-center gap-5 rounded-2xl border border-dashed bg-muted/30 p-6 text-center">
-                  <span className="flex size-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                    <Smartphone className="size-8" />
-                  </span>
-                  <div className="grid max-w-lg gap-2">
-                    <h3 className="text-lg font-semibold">
-                      {status.data.hasCredentials
-                        ? (sw ? "Rejesha akaunti yako" : "Restore your account")
-                        : (sw ? "Unganisha WhatsApp yako" : "Connect your WhatsApp")}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {status.data.hasCredentials
-                        ? (sw
-                          ? "Kikao salama kipo. Bonyeza Anzisha muunganisho ili kukirejesha."
-                          : "A saved session is available. Start the connection to restore it.")
-                        : (sw
-                          ? "Anzisha muunganisho, kisha skani QR kwa simu yenye akaunti rasmi."
-                          : "Start the connection, then scan the QR code with the phone that owns the account.")}
-                    </p>
-                  </div>
-                  <div className="grid w-full max-w-xl gap-3 text-left sm:grid-cols-3">
-                    {[
-                      sw ? "Fungua WhatsApp" : "Open WhatsApp",
-                      sw ? "Vifaa vilivyounganishwa" : "Linked devices",
-                      sw ? "Unganisha kifaa" : "Link a device",
-                    ].map((step, index) => (
-                      <div className="flex items-center gap-2 rounded-xl border bg-background p-3 text-xs" key={step}>
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 font-semibold text-emerald-700 dark:text-emerald-300">
-                          {index + 1}
-                        </span>
-                        <span>{step}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : qr.fetchStatus === "fetching" ? (
-                <div className="grid min-h-72 place-content-center justify-items-center gap-3 rounded-2xl border bg-muted/20 p-6 text-center">
-                  <LoaderCircle className="size-8 animate-spin text-emerald-600" />
-                  <p className="font-medium">{sw ? "Inatafuta msimbo salama..." : "Preparing a secure QR code..."}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {sw ? "Subiri kidogo, kisha skani kwa simu." : "This may take a moment. Scan it with your phone when it appears."}
-                  </p>
-                </div>
-              ) : qr.isError ? (
-                <div className="grid justify-items-center gap-3">
-                  <EmptyPanel
-                    title={sw ? "Msimbo wa QR haujapatikana" : "QR code is not available"}
-                    description={sw
-                      ? "Socket inaweza kuwa imekwama. Anzisha upya pairing ili kutengeneza QR mpya."
-                      : "The socket may be stuck. Restart pairing to generate a fresh QR code."}
-                  />
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => reconnect.mutate()}
-                  >
-                    {reconnect.isPending
-                      ? (sw ? "Inaanzisha upya..." : "Restarting...")
-                      : (sw ? "Tengeneza QR mpya" : "Generate new QR")}
-                  </Button>
-                </div>
-              ) : qr.data ? (
-                <div className="grid justify-items-center gap-3">
-                  <img
-                    src={qr.data.dataUrl}
-                    alt={sw ? "Msimbo wa QR wa WhatsApp" : "WhatsApp QR code"}
-                    className="size-72 max-w-full rounded-2xl border bg-white p-3 shadow-sm"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {sw ? "Unamalizika" : "Expires"}: {formatDateTime(qr.data.expiresAt)}
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void qr.refetch()}
-                  >
-                    {sw ? "Onyesha msimbo mpya" : "Refresh QR"}
-                  </Button>
-                </div>
-              ) : (
-                <EmptyPanel
-                  title={labelStatus(locale, status.data.status)}
-                  description={sw
-                    ? "Angalia hali ya muunganisho au jaribu tena baada ya muda mfupi."
-                    : "Check the connection status or try again in a moment."}
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="size-5 text-emerald-600" />
-                {sw ? "Hali ya akaunti" : "Account health"}
-              </CardTitle>
-              <CardDescription>
-                {sw ? "Hali ya moja kwa moja ya akaunti na kikao." : "Live connection and session details."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-muted-foreground">{sw ? "Muunganisho" : "Connection"}</span>
-                <Badge variant={statusTone[status.data.status]}>
-                  {labelStatus(locale, status.data.status)}
-                </Badge>
-              </div>
-              {reconnectNotice ? (
-                <div
-                  className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
-                  role="status"
-                >
-                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
-                  <p className="leading-relaxed">{reconnectNotice}</p>
-                </div>
-              ) : null}
-              <div className="grid gap-1 text-sm">
-                <span className="text-muted-foreground">{sw ? "Namba ya akaunti" : "Account number"}</span>
-                <span>{status.data.connectedPhone ?? "—"}</span>
-              </div>
-              <div className="grid gap-1 text-sm">
-                <span className="text-muted-foreground">{sw ? "Kikao salama" : "Saved session"}</span>
-                <span>
-                  {status.data.hasCredentials
-                    ? (sw ? "Kimehifadhiwa" : "Available")
-                    : (sw ? "Hakijahifadhiwa" : "Not available")}
-                </span>
-              </div>
-              <div className="grid gap-1 text-sm">
-                <span className="text-muted-foreground">{sw ? "Majaribio ya kuunganisha" : "Reconnect attempts"}</span>
-                <span>{status.data.retryCount}</span>
-              </div>
-              <div className="grid gap-1 text-sm">
-                <span className="text-muted-foreground">{sw ? "Mara ya mwisho kutenganishwa" : "Last disconnected"}</span>
-                <span>{status.data.lastDisconnectedAt ? formatDateTime(status.data.lastDisconnectedAt) : "—"}</span>
-              </div>
-              <div className="grid gap-2">
-                {isConnected ? (
-                  <Button variant="outline" disabled={busy} onClick={() => reconnect.mutate()}>
-                    <RefreshCw className="size-4" />
-                    {sw ? "Unganisha upya" : "Reconnect"}
-                  </Button>
-                ) : isConnecting ? (
-                  <Button variant="outline" disabled>
-                    <LoaderCircle className="size-4 animate-spin" />
-                    {sw ? "Inaandaa muunganisho..." : "Preparing connection..."}
-                  </Button>
-                ) : (
-                  <Button disabled={busy} onClick={() => start.mutate()}>
-                    {start.isPending
-                      ? (sw ? "Inaanzisha..." : "Starting...")
-                      : (sw ? "Unganisha WhatsApp" : "Connect WhatsApp")}
-                  </Button>
-                )}
-
-                {status.data.status !== "disconnected" ? (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline" disabled={busy}>
-                        <Unplug className="size-4" />
-                        {sw ? "Tenganisha" : "Disconnect"}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>{sw ? "Tenganisha WhatsApp?" : "Disconnect WhatsApp?"}</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          {sw
-                            ? "Kikao kitafungwa lakini taarifa zake zitaendelea kuhifadhiwa."
-                            : "The live session will stop while its saved credentials remain available."}
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>{sw ? "Ghairi" : "Cancel"}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => disconnect.mutate()}>
-                          {sw ? "Tenganisha" : "Disconnect"}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                ) : null}
-
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" disabled={busy || !status.data.hasCredentials}>
-                      {sw ? "Ondoa kikao" : "Log out"}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{sw ? "Ondoa kikao cha WhatsApp?" : "Log out WhatsApp?"}</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {sw
-                          ? "Kikao kilichohifadhiwa kitafutwa na QR mpya itaanzishwa ili uunganishe tena."
-                          : "The saved session will be removed and a fresh QR pairing will start immediately."}
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>{sw ? "Ghairi" : "Cancel"}</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" onClick={() => logout.mutate()}>
-                        {sw ? "Ondoa kikao" : "Log out"}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="size-5" />
-            {sw ? "Tuma ujumbe wa jaribio" : "Send test message"}
-          </CardTitle>
-          <CardDescription>
-            {sw
-              ? "Ujumbe unaenda kwenye foleni ya kudumu; kifedha hakiingiliani na matokeo ya WhatsApp."
-              : "Messages enter the durable queue; WhatsApp delivery never affects financial operations."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 [animation-delay:160ms]">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Send className="size-4" />
+              {sw ? "Tuma ujumbe wa jaribio" : "Send a test message"}
+            </CardTitle>
+            <CardDescription>
+              {sw ? "Ujumbe utawekwa kwenye foleni salama." : "The message will be placed in the safe delivery queue."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="wa-phone">{sw ? "Namba ya simu" : "Phone number"}</Label>
               <Input
                 id="wa-phone"
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="0712345678"
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="0712 345 678"
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="wa-kind">{sw ? "Aina ya ujumbe" : "Message type"}</Label>
-              <Select
-                value={kind}
-                onValueChange={(value) => setKind(value as typeof kind)}
-              >
-                <SelectTrigger className="w-full">
+              <Label htmlFor="wa-kind">{sw ? "Aina" : "Type"}</Label>
+              <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
+                <SelectTrigger id="wa-kind" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -695,93 +754,110 @@ export function WhatsappPage() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="wa-body">{sw ? "Maandishi" : "Message"}</Label>
-            <Textarea
-              id="wa-body"
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-              maxLength={2000}
-              placeholder={sw ? "Andika ujumbe..." : "Write a message..."}
-            />
-          </div>
-          <div>
-            <Button
-              disabled={!phone.trim() || !body.trim() || send.isPending}
-              onClick={() => send.mutate({
-                phone: phone.trim(),
-                kind,
-                fields: { body: body.trim() },
-                idempotencyKey: `wa-admin:${crypto.randomUUID()}`,
-              })}
-            >
-              {send.isPending
-                ? (sw ? "Inatuma..." : "Queueing...")
-                : (sw ? "Weka kwenye foleni" : "Queue message")}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{sw ? "Historia ya ujumbe" : "Message history"}</CardTitle>
-          <CardDescription>
-            {sw ? "Hali ya foleni na ujumbe wa mwisho." : "Recent queue and delivery results."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {history.isPending ? <LoadingPanel /> : null}
-          {history.isError ? <ErrorPanel message={errorMessage(history.error)} onRetry={() => history.refetch()} /> : null}
-          {history.isSuccess && history.data.length === 0 ? (
-            <EmptyPanel
-              title={sw ? "Hakuna ujumbe" : "No messages"}
-              description={sw ? "Bado hakuna ujumbe ulioingizwa kwenye foleni." : "No messages have been queued yet."}
-            />
-          ) : null}
-          {history.isSuccess && history.data.length > 0 ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{sw ? "Simu" : "Phone"}</TableHead>
-                    <TableHead>{sw ? "Aina" : "Kind"}</TableHead>
-                    <TableHead>{sw ? "Hali" : "Status"}</TableHead>
-                    <TableHead>{sw ? "Jaribio" : "Attempts"}</TableHead>
-                    <TableHead>{sw ? "Tarehe" : "Created"}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {history.data.map((message) => (
-                    <TableRow key={message.id}>
-                      <TableCell>{message.phone}</TableCell>
-                      <TableCell>
-                        {messageKindLabels[message.kind]?.[locale] ?? message.kind}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            message.status === "sent"
-                              ? "default"
-                              : message.status === "failed"
-                                ? "destructive"
-                                : "secondary"
-                          }
-                        >
-                          {labelStatus(locale, message.status)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{message.attempts}</TableCell>
-                      <TableCell>{formatDateTime(message.createdAt)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="grid gap-2">
+              <Label htmlFor="wa-body">{sw ? "Ujumbe" : "Message"}</Label>
+              <Textarea
+                id="wa-body"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                maxLength={2000}
+                rows={4}
+                placeholder={sw ? "Andika ujumbe hapa..." : "Write your message here..."}
+              />
+              <p className="text-right text-xs text-muted-foreground">{body.length}/2000</p>
             </div>
-          ) : null}
-        </CardContent>
-      </Card>
+            <Button
+              className="w-full sm:w-auto sm:justify-self-start"
+              disabled={!phone.trim() || !body.trim() || send.isPending}
+              onClick={() =>
+                send.mutate({
+                  phone: phone.trim(),
+                  kind,
+                  fields: { body: body.trim() },
+                  idempotencyKey: `wa-admin:${crypto.randomUUID()}`,
+                })
+              }
+            >
+              {send.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+              {send.isPending ? (sw ? "Inatuma..." : "Sending...") : sw ? "Tuma ujumbe" : "Send message"}
+            </Button>
+            {!isConnected && s ? (
+              <p className="text-xs text-muted-foreground">
+                {sw
+                  ? "WhatsApp haijaunganishwa; ujumbe utaendelea kusubiri kwenye foleni."
+                  : "WhatsApp is not connected; the message will wait safely in the queue."}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 [animation-delay:200ms]">
+          <CardHeader>
+            <CardTitle className="text-base">{sw ? "Ujumbe wa hivi karibuni" : "Recent messages"}</CardTitle>
+            <CardDescription>
+              {sw ? "Historia fupi ya foleni ya ujumbe." : "A quick look at the message queue."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {history.isPending ? <LoadingPanel /> : null}
+            {history.isError ? (
+              <ErrorPanel message={errorMessage(history.error)} onRetry={() => history.refetch()} />
+            ) : null}
+            {history.isSuccess && history.data.length === 0 ? (
+              <EmptyPanel
+                title={sw ? "Bado hakuna ujumbe" : "No messages yet"}
+                description={sw ? "Ujumbe uliotumwa utaonekana hapa." : "Messages you send will appear here."}
+              />
+            ) : null}
+            {history.isSuccess && history.data.length > 0 ? (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{sw ? "Mpokeaji" : "Recipient"}</TableHead>
+                      <TableHead>{sw ? "Aina" : "Type"}</TableHead>
+                      <TableHead>{sw ? "Hali" : "Status"}</TableHead>
+                      <TableHead className="hidden sm:table-cell">{sw ? "Jaribio" : "Attempts"}</TableHead>
+                      <TableHead className="hidden sm:table-cell">{sw ? "Muda" : "Time"}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {history.data.map((message) => (
+                      <TableRow key={message.id} className="animate-in fade-in duration-300">
+                        <TableCell className="font-medium">{message.phone}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {messageKindLabels[message.kind]?.[locale] ?? message.kind}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              message.status === "sent"
+                                ? "default"
+                                : message.status === "failed"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                            className={cn(
+                              message.status === "sent" &&
+                                "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            )}
+                          >
+                            {labelStatus(locale, message.status)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">{message.attempts}</TableCell>
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">
+                          {formatDateTime(message.createdAt)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
